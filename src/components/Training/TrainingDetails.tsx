@@ -2,6 +2,7 @@ import type { TrainingReport } from "@atlas/web/app/types";
 import { formatEta, formatNumber, formatPercentage } from "@/app/formatters";
 import { TRAINABLE_SKILL_DEFINITIONS, type PlayerSkillKey } from "@/app/view-models/player-skills";
 import { skillLevelLabel } from "@/app/view-models/skill-level-label";
+import { recordedTrainingSkillChanges } from "@/app/training-history";
 import type { TrainingPlayerRow } from "@/app/view-models/training-view-model";
 
 interface TrainingDetailsProps {
@@ -178,7 +179,15 @@ function groupReportsBySkillLevel(
 
   for (const report of reports) {
     const olderReport = allReports.find((r) => r.gameWeek < report.gameWeek);
-    const levelBeforeTraining = olderReport ? skillLevel(olderReport, skill) : skillLevel(report, skill);
+    const previousLevel = olderReport ? skillLevel(olderReport, skill) : undefined;
+    const currentLevel = skillLevel(report, skill);
+    const change = recordedTrainingSkillChanges(report).find(
+      (entry) => (trainingSkillKey(entry.skill) ?? entry.skill) === skill
+    );
+    const inferredLevel = currentLevel !== undefined && change
+      ? currentLevel - change.delta
+      : currentLevel;
+    const levelBeforeTraining = previousLevel ?? inferredLevel;
     const current = groups.at(-1);
 
     if (current && current.level === levelBeforeTraining) {
