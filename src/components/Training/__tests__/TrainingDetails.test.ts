@@ -111,6 +111,44 @@ describe("TrainingDetails", () => {
     }
   });
 
+  it.each([false, true])("shows first-week skill rises with a later report: %s", (hasLaterReport) => {
+    const first = {
+      ...mockHistory[0]!, gameWeek: 1219, seasonWeek: 10,
+      skills: { ...mockHistory[0]!.skills, pace: 4, passing: 4 },
+      skillsChange: { pace: 1, passing: 1 }, skillChanges: []
+    };
+    const next = { ...first, gameWeek: 1220, seasonWeek: 11, skillsChange: {} };
+
+    const html = renderToStaticMarkup(createElement(TrainingDetails, {
+      history: hasLaterReport ? [first, next] : [first],
+      player: { etaWeeks: null, nextSkillUp: null, progress: null, trainingType: null }
+    }));
+
+    const cells = [...html.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1] ?? "");
+    for (const cell of [cells[1], cells[3]]) {
+      expect(cell).toContain("L4");
+      expect(cell).toContain("L3");
+      expect(cell).toContain("W10");
+      expect(cell!.indexOf("L4")).toBeLessThan(cell!.indexOf("L3"));
+      if (hasLaterReport) expect(cell).toContain("W11");
+    }
+  });
+
+  it("infers the previous level from a recorded decline for mapped skills", () => {
+    const report = {
+      ...mockHistory[0]!, skills: { defending: 5 }, skillsChange: {},
+      skillChanges: [{ skill: "defending", before: 6, after: 5, delta: -1, direction: "down" as const }]
+    };
+
+    const html = renderToStaticMarkup(createElement(TrainingDetails, {
+      history: [report], player: { etaWeeks: null, nextSkillUp: null, progress: null, trainingType: null }
+    }));
+
+    const cells = [...html.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1] ?? "");
+    expect(cells[5]).toContain("L5");
+    expect(cells[5]).toContain("L6");
+  });
+
   it.each([
     { kind: "advanced" as const, intensity: 80, direct: 80, residual: 80 },
     { kind: "formation" as const, intensity: 80, direct: 80, residual: 80 },
