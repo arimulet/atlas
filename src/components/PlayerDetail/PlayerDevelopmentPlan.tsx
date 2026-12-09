@@ -558,6 +558,7 @@ function UnifiedTrainingPath({
                         <b>{step.order}</b>
                         <ProjectedSkillsTooltip
                           skills={step.projectedSkills ?? {}}
+                          previousSkills={step.previousSkills}
                           week={step.cumulativeWeeks ?? 0}
                           calendarLabel={`step ${step.order}`}
                         />

@@ -447,6 +447,24 @@ export function simulatePlayerAcquisition(
       talentScenario
     });
 
+    const milestoneSkills = { ...normalizedSkills } as SkillSet;
+    for (const step of development?.steps ?? []) {
+      for (const change of step.residualChanges) milestoneSkills[change.skill] = change.level;
+      milestoneSkills[step.skill] = step.level;
+      step.projectedTransferValue = step.age === null
+        ? null
+        : estimateSafeMarketValueRange(
+            {
+              playerId: input.playerId ?? 999999,
+              age: step.age,
+              gameWeek: context.currentGameWeek == null ? null : context.currentGameWeek + step.week,
+              skills: milestoneSkills
+            },
+            context.marketTransfers,
+            targetProfile
+          );
+    }
+
     // 4. ROI & Retorno (Juveniles <= 21)
     const isYouthProjectable = normalizedAge !== null && normalizedAge <= 21;
     let roiResult: PlayerAcquisitionSimulationResult["roi"] = null;
@@ -626,10 +644,16 @@ export function simulatePlayerAcquisition(
 }
 
 function estimateSafeMarketValue(
+  ...args: Parameters<typeof estimateSafeMarketValueRange>
+): number | null {
+  return estimateSafeMarketValueRange(...args)?.expected ?? null;
+}
+
+function estimateSafeMarketValueRange(
   playerInput: Parameters<typeof estimatePlayerMarketValue>[0]["player"],
   marketTransfers?: readonly PlayerTransferRecord[],
   developmentProfile?: DevelopmentProfile | null
-): number | null {
+) {
   try {
     if (marketTransfers && marketTransfers.length > 0) {
       const calibrated = calibratePlayerMarketValue(
@@ -637,11 +661,11 @@ function estimateSafeMarketValue(
         marketTransfers
       );
       return calibrated.comparableEstimate
-        ? calibrated.calibratedValue.expected
-        : calibrated.fundamental.estimatedValue.expected;
+        ? calibrated.calibratedValue
+        : calibrated.fundamental.estimatedValue;
     }
     const result = estimatePlayerMarketValue({ player: playerInput });
-    return result.estimatedValue?.expected ?? null;
+    return result.estimatedValue ?? null;
   } catch {
     return null;
   }
