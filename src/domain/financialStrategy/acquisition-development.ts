@@ -63,6 +63,7 @@ export interface AcquisitionDevelopmentPlan {
     age: number | null;
     season: number | null;
     seasonWeek: number | null;
+    projectedTransferValue?: { low: number; expected: number; high: number } | null;
   }>;
   currentTrainingSteps: AcquisitionSkillStep[];
   assumptions: string;
