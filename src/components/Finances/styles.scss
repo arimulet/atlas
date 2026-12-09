@@ -957,6 +957,29 @@
       width: 7px;
     }
   }
+  .atlas-acquisition-milestone-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .atlas-acquisition-milestone-value {
+    display: grid;
+    gap: 3px;
+
+    .is-profit { color: var(--semantic-success-text); font-weight: 700; }
+    .is-loss { color: var(--semantic-error-text); font-weight: 700; }
+  }
+
+  .atlas-acquisition-milestone-price {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+
+    > strong { font-size: 1rem; }
+  }
+
   .atlas-acquisition-table {
     width: 100%;
     border-collapse: collapse;
@@ -1984,6 +2007,12 @@
     justify-content: space-between;
     font-family: var(--atlas-font-mono, monospace);
     padding: 2px 0;
+  }
+
+  .is-changed dt,
+  .is-changed dd {
+    color: var(--atlas-accent);
+    font-weight: 700;
   }
 
   dt {

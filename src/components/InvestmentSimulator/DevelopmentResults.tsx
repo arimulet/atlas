@@ -260,7 +260,7 @@ export function DevelopmentResults({
                       <th scope="col">Age / season week</th>
                       <th scope="col">Skill</th>
                       <th scope="col">General</th>
-                      <th scope="col">Projected skills</th>
+                      <th scope="col">Projected Value</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -271,10 +271,21 @@ export function DevelopmentResults({
                         currentGameWeek
                       );
                       const calendarLabel = seasonWeek === null ? undefined : `week ${seasonWeek}`;
+                      const value = step.projectedTransferValue;
+                      const previous = plan.steps[index - 1]?.projectedTransferValue;
+                      const difference = value && previous ? value.expected - previous.expected : null;
                       return (
                         <tr key={`${step.skill}-${step.level}-${index}`}>
                           <td>
-                            {step.age ?? "—"} y/o · {calendarLabel ?? "season week unavailable"}
+                            <span className="atlas-acquisition-milestone-date">
+                              <span>{step.age ?? "—"} y/o · {calendarLabel ?? "season week unavailable"}</span>
+                              <ProjectedSkillsTooltip
+                                skills={skillSnapshots[index] ?? {}}
+                                previousSkills={skillSnapshots[index - 1] ?? result.input.skills}
+                                week={step.week}
+                                calendarLabel={calendarLabel}
+                              />
+                            </span>
                           </td>
                           <th scope="row">
                             {step.skill} =&gt; {step.level}
@@ -291,11 +302,19 @@ export function DevelopmentResults({
                             )}
                           </td>
                           <td>
-                            <ProjectedSkillsTooltip
-                              skills={skillSnapshots[index] ?? {}}
-                              week={step.week}
-                              calendarLabel={calendarLabel}
-                            />
+                            <div className="atlas-acquisition-milestone-value">
+                              <div className="atlas-acquisition-milestone-price">
+                                <strong>{money(value?.expected ?? null)}</strong>
+                                {difference !== null && (
+                                  <small aria-label="Change from prior step">
+                                    <MarginAmount amount={difference} currency={result.currency} />
+                                  </small>
+                                )}
+                              </div>
+                              {value && (
+                                <small>Min {money(value.low)} · Max {money(value.high)}</small>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );

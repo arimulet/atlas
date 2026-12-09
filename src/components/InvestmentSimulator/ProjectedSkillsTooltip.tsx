@@ -22,12 +22,14 @@ const SKILL_COLUMNS = [
 
 interface ProjectedSkillsTooltipProps {
   skills: Record<string, number>;
+  previousSkills?: Record<string, number>;
   week: number;
   calendarLabel?: string;
 }
 
 export function ProjectedSkillsTooltip({
   skills,
+  previousSkills,
   week,
   calendarLabel
 }: ProjectedSkillsTooltipProps) {
@@ -96,12 +98,21 @@ export function ProjectedSkillsTooltip({
             <div className="atlas-acquisition-skill-tooltip__grid">
               {SKILL_COLUMNS.map((column) => (
                 <dl key={column[0][0]}>
-                  {column.map(([key, label]) => (
-                    <div key={key}>
-                      <dt>{label}:</dt>
-                      <dd>{skills[key] === undefined ? "—" : formatSokkerSkill(skills[key])}</dd>
-                    </div>
-                  ))}
+                  {column.map(([key, label]) => {
+                    const current = skills[key];
+                    const previous = previousSkills?.[key];
+                    const changed =
+                      current !== undefined && previous !== undefined && current !== previous;
+
+                    return (
+                      <div key={key} className={changed ? "is-changed" : undefined}>
+                        <dt>{label}:</dt>
+                        <dd aria-label={changed ? `${label}: ${previous} → ${current}` : undefined}>
+                          {formatSokkerSkill(current)}
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
               ))}
             </div>
