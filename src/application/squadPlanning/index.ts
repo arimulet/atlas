@@ -28,6 +28,7 @@ import {
   calculateRequiredTrainingPoints,
   calculateGameWeek,
   getSokkerSeason,
+  meetsCoreSkillStandard,
   normalizeSeasonWeek,
   type DevelopmentCurrentSkillProgress,
   type DevelopmentPlayer,
@@ -229,6 +230,7 @@ async function computeSquadAssessment(
       formation: context?.formation ?? null,
       marketValue: marketValue?.current ?? null,
       marketProjection: marketValue?.projection ?? null,
+      marketFormationContinuation: marketValue?.formationContinuation ?? null,
       marketTrainingComparison: marketValue?.trainingComparison
         ? { difference: marketValue.trainingComparison.difference }
         : null,
@@ -373,7 +375,9 @@ function buildPlayerContext(
     currentGameWeek
   );
   const talentValue = talent?.value ?? 1;
-  const intensity = validLatestTraining?.intensity ?? 100;
+  const intensity = latestTraining?.intensity && latestTraining.intensity > 0
+    ? latestTraining.intensity
+    : 100;
   const referenceWeeklyPoints = calculateProjectedWeeklyTrainingPoints({ talent: talentValue, intensity, trainingKind: "advanced" });
   const historicalProgress = currentGameWeek === null ? {} : estimateHistoricalSkillProgress({
     history,
@@ -489,7 +493,15 @@ function createMarketValues(
       // A comparison is supplementary and must not hide the base valuation or projection.
     }
 
-    values.set(context.playerId, { current, projection, trainingComparison });
+    let formationContinuation: MarketValueEntry["formationContinuation"] = null;
+    if (projection && context.projection?.assumptions.trainingKind === "advanced") {
+      try {
+        formationContinuation = createMarketFormationContinuation(context, player, projection, current, transfers);
+      } catch {
+        // The comparison is optional and must not hide the main trajectory.
+      }
+    }
+    values.set(context.playerId, { current, projection, trainingComparison, formationContinuation });
   }
 
   return values;
@@ -514,6 +526,72 @@ interface MarketValueEntry {
   current: ReturnType<typeof calibratePlayerMarketValue>;
   projection: ReturnType<typeof projectPlayerMarketValue> | null;
   trainingComparison: ReturnType<typeof compareAdvancedAndFormationMarketValue> | null;
+  formationContinuation: NonNullable<SquadDepthPlayer["marketFormationContinuation"]> | null;
+}
+
+function createMarketFormationContinuation(
+  context: SquadPlayerContext,
+  player: PlayerMarketValuePlayerInput,
+  advanced: NonNullable<MarketValueEntry["projection"]>,
+  current: NonNullable<MarketValueEntry["current"]>,
+  transfers: import("@atlas/domain").PlayerTransferRecord[]
+): MarketValueEntry["formationContinuation"] {
+  const plan = context.developmentPlan;
+  const projection = context.projection;
+  if (!plan || !projection || context.age === null || !context.trainingPath?.residualTraining) return null;
+
+  const afterStep = findFormationSwitchStep({
+    currentAge: context.age,
+    meetsCoreNow: meetsCoreSkillStandard(context, plan.target.profile),
+    points: advanced.points.map((point) => ({
+      step: point.step,
+      age: point.gameWeek === null
+        ? point.estimatedAge
+        : context.age! + getSokkerSeason(point.gameWeek) - getSokkerSeason(projection.generatedAtGameWeek),
+      meetsCore: meetsCoreSkillStandard({ ...context, skills: point.skills }, plan.target.profile)
+    }))
+  });
+  if (afterStep === null) return null;
+  const anchor = advanced.points.find((point) => point.step === afterStep);
+  const anchorWeeks = afterStep === 0 ? 0 : anchor?.cumulativeTrainingWeeks;
+  const anchorValue = afterStep === 0 ? current.calibratedValue.expected : anchor?.marketValue?.expected;
+  if (anchorWeeks == null || anchorValue == null) return { afterStep, points: [] };
+  const switchPoint = { step: afterStep, value: anchorValue };
+  const scenario = createScenarioProjection(context, "formation", afterStep);
+  if (!scenario) return { afterStep, points: [switchPoint] };
+  const simulatedAnchor = scenario.projection.steps.find((step) => step.order === afterStep);
+  if (afterStep > 0 && simulatedAnchor?.cumulativeWeeks !== anchorWeeks) {
+    return { afterStep, points: [switchPoint] };
+  }
+  const branch = projectPlayerMarketValue({
+    player, developmentPlan: plan, path: scenario.path, projection: scenario.projection,
+    currentMarketValue: current, talent: context.talent ?? null, transfers
+  });
+  const continuation = branch.points.flatMap((point) =>
+    point.step > afterStep && point.cumulativeTrainingWeeks !== null && point.marketValue
+      ? [{ step: point.step, value: point.marketValue.expected }]
+      : []
+  );
+  return {
+    afterStep,
+    points: [switchPoint, ...continuation]
+  };
+}
+
+export function findFormationSwitchStep(input: {
+  currentAge: number;
+  meetsCoreNow: boolean;
+  points: readonly { step: number; age: number | null; meetsCore: boolean }[];
+}): number | null {
+  if (input.meetsCoreNow || input.currentAge >= 25) return 0;
+
+  let previousStep = 0;
+  for (const point of input.points) {
+    if (point.age !== null && point.age > 25) return previousStep;
+    if (point.meetsCore || point.age === 25) return point.step;
+    previousStep = point.step;
+  }
+  return null;
 }
 
 function createMarketTrainingComparison(
@@ -604,7 +682,8 @@ function createMarketTrainingComparison(
 
 function createScenarioProjection(
   context: SquadPlayerContext,
-  trainingKind: "advanced" | "formation"
+  trainingKind: "advanced" | "formation",
+  formationAfterStep?: number
 ): { path: ReturnType<typeof generatePlayerTrainingPath>; projection: ReturnType<typeof projectDevelopment> } | null {
   if (
     !context.developmentPlan ||
@@ -628,7 +707,13 @@ function createScenarioProjection(
     });
     const path = generatePlayerTrainingPath({
       player, target: context.developmentPlan.target, talent: context.talent,
-      expectedWeeklyTrainingPoints, residualTraining: context.trainingPath.residualTraining
+      expectedWeeklyTrainingPoints: formationAfterStep === undefined
+        ? expectedWeeklyTrainingPoints
+        : context.trainingPath.residualTraining?.referenceWeeklyPoints,
+      residualTraining: context.trainingPath.residualTraining,
+      formationContinuation: formationAfterStep === undefined
+        ? undefined
+        : { afterStep: formationAfterStep, weeklyPoints: expectedWeeklyTrainingPoints }
     });
     const projection = projectDevelopment({
       player,

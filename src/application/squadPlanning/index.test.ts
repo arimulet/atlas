@@ -6,7 +6,32 @@ import {
   type TalentEstimate,
   type TrainingWeekInput
 } from "@atlas/domain";
-import { estimateCurrentTrainingProgress } from "./index";
+import { estimateCurrentTrainingProgress, findFormationSwitchStep } from "./index";
+
+describe("findFormationSwitchStep", () => {
+  it("waits for Core and ignores early steps that do not meet the standard", () => {
+    expect(findFormationSwitchStep({
+      currentAge: 18,
+      meetsCoreNow: false,
+      points: [{ step: 1, age: 19, meetsCore: false }, { step: 8, age: 23, meetsCore: true }]
+    })).toBe(8);
+  });
+
+  it("caps the recommendation at age 25 even if Core is reached later", () => {
+    const points = [{ step: 8, age: 24, meetsCore: false }, { step: 10, age: 26, meetsCore: true }];
+    expect(findFormationSwitchStep({ currentAge: 18, meetsCoreNow: false, points })).toBe(8);
+    expect(findFormationSwitchStep({
+      currentAge: 18, meetsCoreNow: false,
+      points: [...points.slice(0, 1), { step: 9, age: 25, meetsCore: false }, points[1]!]
+    })).toBe(9);
+  });
+
+  it("recommends switching now if the player already meets Core or is 25", () => {
+    expect(findFormationSwitchStep({ currentAge: 22, meetsCoreNow: true, points: [] })).toBe(0);
+    expect(findFormationSwitchStep({ currentAge: 25, meetsCoreNow: false, points: [] })).toBe(0);
+    expect(findFormationSwitchStep({ currentAge: 22, meetsCoreNow: false, points: [] })).toBeNull();
+  });
+});
 
 const PLAYER_ID = 42;
 
