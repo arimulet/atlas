@@ -83,6 +83,22 @@ function candidate(overrides: Partial<TrainingPathCandidate> = {}): TrainingPath
 }
 
 describe("Training Path Generator", () => {
+  it("preserves the advanced prefix and changes training speed after the selected step", () => {
+    const input = context(
+      [{ skill: "defender", targetLevel: 16, priority: "primary" }],
+      { residualTraining: { referenceWeeklyPoints: 100, progress: {} } }
+    );
+
+    const advanced = generatePlayerTrainingPath(input);
+    const mixed = generatePlayerTrainingPath({
+      ...input,
+      formationContinuation: { afterStep: 1, weeklyPoints: 5 }
+    });
+
+    expect(mixed.steps[0]).toEqual(advanced.steps[0]);
+    expect(mixed.steps[1]!.fromLevel).toBe(advanced.steps[0]!.toLevel);
+    expect(mixed.steps[1]!.simulatedWeeks).toBeGreaterThan(advanced.steps[1]!.simulatedWeeks!);
+  });
   it("only projects keeper residual for players assigned to GK", () => {
     const keeperPoints = calculateRequiredTrainingPoints({ talent: 1, age: 18, skill: "keeper", targetSkillLevel: 2 }).requiredTrainingPoints;
     const targets = [{ skill: "defender" as const, targetLevel: 13, priority: "primary" as const }];

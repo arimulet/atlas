@@ -21,6 +21,7 @@ export interface TrainingPathContext {
   talent?: TalentEstimate | null;
   trainingHistory?: readonly TrainingHistory[];
   expectedWeeklyTrainingPoints?: number;
+  formationContinuation?: { afterStep: number; weeklyPoints: number };
   residualTraining?: {
     referenceWeeklyPoints: number;
     progress: Partial<Record<DevelopmentSkill, HistoricalSkillProgress>>;

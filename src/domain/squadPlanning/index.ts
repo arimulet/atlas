@@ -446,14 +446,8 @@ function classifyAutomaticRole(input: {
   const future = metrics.futureContributionScore ?? current;
   const potential = metrics.developmentPotentialScore ?? 0;
   const gap = metrics.developmentGap ?? 0;
-  const isCoreStandard =
-    metrics.profile !== null &&
-    hasPrimarySkillsAtLeast(
-      input.context,
-      metrics.profile,
-      config.corePrimarySkillMinimum,
-      config.coreStaminaMinimum
-    );
+  const isCoreStandard = metrics.profile !== null &&
+    meetsCoreSkillStandard(input.context, metrics.profile, config);
   const isRotationStandard =
     metrics.profile !== null &&
     hasPrimarySkillsAtLeast(
@@ -625,6 +619,16 @@ function agePotentialFactor(context: SquadPlayerContext): number {
 function talentFactorFor(talent: TalentEstimate | null | undefined): number {
   if (!talent?.value || !Number.isFinite(talent.value)) return 0.7;
   return clamp(talent.value / 1.2, 0.55, 1.15);
+}
+
+export function meetsCoreSkillStandard(
+  context: SquadPlayerContext,
+  profile: DevelopmentProfile,
+  config: SquadPlanningConfig = SQUAD_PLANNING_CONFIG
+): boolean {
+  return hasPrimarySkillsAtLeast(
+    context, profile, config.corePrimarySkillMinimum, config.coreStaminaMinimum
+  );
 }
 
 function hasPrimarySkillsAtLeast(

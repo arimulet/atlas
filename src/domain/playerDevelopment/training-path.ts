@@ -102,7 +102,11 @@ export function generateNextTrainingCandidates(
 
   if (state.stepsCompleted >= MAX_DEVELOPMENT_PATH_STEPS) return [];
 
-  const expectedWeeklyTrainingPoints = weeklyTrainingPoints(context);
+  const continuation = context.formationContinuation;
+  const expectedWeeklyTrainingPoints =
+    continuation && state.stepsCompleted >= continuation.afterStep
+      ? continuation.weeklyPoints
+      : weeklyTrainingPoints(context);
   const talent = usableTalent(context);
   const candidates = context.target.targetSkills.flatMap((targetSkill) => {
     if (context.residualTraining && targetSkill.skill === "keeper" && context.player.formation !== "GK") return [];
