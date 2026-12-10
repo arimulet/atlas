@@ -28,6 +28,7 @@ interface CreateMarketProjectionChartDataInput {
 }
 
 export interface MarketProjectionChartDatum {
+  step: number;
   label: string;
   tooltipLabel: string;
   value: number;
@@ -63,6 +64,7 @@ export function createMarketProjectionChartData({
   const currentDatum = currentMarketValue
     ? {
         label: "Step 0 · Current",
+        step: 0,
         tooltipLabel: "Step 0 · Current Value",
         value: currentMarketValue.expected.value,
         valueLabel: currentMarketValue.expected.label,
@@ -86,6 +88,7 @@ export function createMarketProjectionChartData({
 
     return {
       label: trainingStep ? `Step ${point.step} · ${formatSkill(trainingStep.skill)}` : point.label,
+      step: point.step,
       tooltipLabel: trainedSkillLabel ? `${point.label} · ${trainedSkillLabel}` : point.label,
       value: point.value.value,
       valueLabel: point.value.label,

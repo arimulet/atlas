@@ -20,6 +20,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -155,6 +156,7 @@ export function PlayerDevelopmentPlan({
           path={plan.path}
           currentMarketValue={marketValue.current}
           currentSkills={currentSkills}
+          formationContinuation={marketValue.formationContinuation}
         />
       )}
       <TrainingAlignment plan={plan} />
@@ -979,7 +981,7 @@ export function MarketProjectionChartTooltip({
   payload?: Array<{ payload?: MarketProjectionChartDatum }>;
 }) {
   const data = payload?.[0]?.payload;
-  if (!active || !data) return null;
+  if (!active || !data?.tooltipLabel) return null;
 
   const headerLabel = data.timelineLabel
     ? `${data.tooltipLabel} · ${data.timelineLabel}`
@@ -1041,34 +1043,45 @@ function MarketProjectionChart({
   points,
   path,
   currentMarketValue,
-  currentSkills
+  currentSkills,
+  formationContinuation
 }: {
   points: import("@/app/view-models/market-value-view-model").ProjectionPointViewModel[];
   path: DevelopmentPlanPathRow[];
   currentMarketValue?: import("@/app/view-models/market-value-view-model").PlayerMarketValueViewModel["current"] | null;
   currentSkills?: Record<string, number> | null;
+  formationContinuation?: import("@/app/view-models/market-value-view-model").PlayerMarketValueViewModel["formationContinuation"];
 }) {
   if (points.length === 0) return null;
 
   const currencySymbol = marketCurrencySymbol(points);
+  const formationByStep = new Map(formationContinuation?.points.map(({ step, value }) => [step, value]));
   const data = createMarketProjectionChartData({
     currentMarketValue,
     currentSkills,
     formatSkill: skillLabel,
     path,
     points
-  });
+  }).map((point) => ({ ...point, formationValue: formationByStep.get(point.step) ?? null }));
+  const switchPoint = data.find((point) => point.step === formationContinuation?.afterStep);
+  const hasFormationLine = data.filter((point) => point.formationValue !== null).length > 1;
 
   return (
     <div
       className="atlas-market-value__chart-wrap"
-      style={{ height: "300px", marginBottom: "2rem" }}
+      style={{ marginBottom: "2rem" }}
     >
+      {switchPoint && (
+        <p className="atlas-text-muted" style={{ margin: "0 0 0.5rem", fontSize: "0.75rem" }}>
+          Switch to formation after Step {formationContinuation?.afterStep}
+          {hasFormationLine ? " · Dashed line: projected formation training" : ""}
+        </p>
+      )}
       <div
         className="atlas-market-value__chart"
         role="img"
         aria-label="Estimated market value by development milestone"
-        style={{ width: "100%", height: "100%" }}
+        style={{ width: "100%", height: "300px" }}
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 12, right: 16, bottom: 4, left: 4 }}>
@@ -1091,6 +1104,23 @@ function MarketProjectionChart({
               stroke="var(--atlas-text-muted)"
             />
             <Tooltip content={<MarketProjectionChartTooltip />} />
+            {switchPoint && (
+              <ReferenceLine x={switchPoint.label} stroke="var(--atlas-text-secondary)" strokeOpacity={0.65} />
+            )}
+            {hasFormationLine && (
+              <Line
+                dataKey="formationValue"
+                name="Formation after switch"
+                stroke="var(--atlas-accent)"
+                strokeOpacity={0.5}
+                strokeDasharray="3 5"
+                strokeWidth={2}
+                dot={false}
+                activeDot={false}
+                tooltipType="none"
+                isAnimationActive={false}
+              />
+            )}
             <Line
               type="monotone"
               dataKey="minimumValue"

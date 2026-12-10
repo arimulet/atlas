@@ -121,6 +121,10 @@ export interface SquadDepthPlayer extends SquadPlayerAssessment {
   sokkerValue?: number | null;
   marketValue?: CalibratedPlayerMarketValueEstimate | null;
   marketProjection?: PlayerMarketValueProjection | null;
+  marketFormationContinuation?: {
+    afterStep: number;
+    points: Array<{ step: number; value: number }>;
+  } | null;
   marketTrainingComparison?: TrainingKindMarketValueComparison | null;
   training?: SquadTrainingContext | null;
   trainingHistory?: TrainingHistory | null;

@@ -41,6 +41,7 @@ export interface MarketComparableViewModel {
 }
 
 export interface PlayerMarketValueViewModel {
+  formationContinuation?: SquadDepthPlayer["marketFormationContinuation"];
   current: {
     expected: MarketValueAmount;
     range: MarketValueRangeViewModel;
@@ -157,6 +158,7 @@ export function createPlayerMarketValueViewModel(
     evidence: createEvidenceViewModel(comparableEstimate, currency),
     reasons: marketValue.reasons.map(reasonLabel),
     projection: createProjectionViewModel(player, marketValue, currency),
+    formationContinuation: player.marketFormationContinuation,
     training: createTrainingValueViewModel(player.marketProjection, currency),
     advancedImpact: createAdvancedImpactViewModel(player.marketTrainingComparison, currency)
   };
