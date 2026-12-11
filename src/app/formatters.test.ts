@@ -10,12 +10,20 @@ import {
   formatNumber,
   formatPercentage,
   formatSignedWeeks,
+  formatSokkerSeasonWeek,
   formatTalent,
   formatTrainingPriority,
   formatWeeks
 } from "./formatters";
 
 describe("formatters", () => {
+  it("formats a game week at season boundaries and handles missing values", () => {
+    expect(formatSokkerSeasonWeek(976)).toBe("~Season 61 · Week 1");
+    expect(formatSokkerSeasonWeek(988)).toBe("~Season 61 · Week 13");
+    expect(formatSokkerSeasonWeek(989)).toBe("~Season 62 · Week 1");
+    expect(formatSokkerSeasonWeek(null)).toBe("Unknown");
+    expect(formatSokkerSeasonWeek(12)).toBe("Unknown");
+  });
   describe("formatMoney", () => {
     it("returns dash for null total", () => {
       expect(formatMoney(null)).toBe("—");
