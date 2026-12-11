@@ -64,6 +64,128 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("Sokker week 1221 profile regression", () => {
+  // Synthetic response matching the reported counts; this is not a captured Sokker response.
+  function createWeek1221Source() {
+    return Array.from({ length: 24 }, (_, index) => {
+      const entry = structuredClone(fixture.explicit.players[0]!);
+      entry.id = index === 23 ? 40425730 : 50000000 + index;
+      entry.report.week = 1221;
+      entry.report.day = {
+        ...entry.report.day,
+        week: 1221,
+        seasonWeek: 12,
+        date: { value: "2026-12-10", timestamp: 1796860800 }
+      };
+      entry.report.kind =
+        index < 10
+          ? { code: 1, name: "individual" }
+          : index < 23
+            ? { code: 2, name: "formation" }
+            : { code: 3, name: "missing" };
+      entry.report.skillsChange.up = index < 10 || index === 23 ? 1 : 0;
+      entry.report.skillsChange.pace = entry.report.skillsChange.up;
+      return entry;
+    });
+  }
+
+  it("retains a valid historical report when the current profile has no team and hidden skills", async () => {
+    const source = createWeek1221Source();
+    const departedPlayer = source[23]!;
+    const { form, tacticalDiscipline, teamwork, experience } = departedPlayer.player.skills;
+    const redactedEntry = {
+      ...departedPlayer,
+      player: {
+        ...departedPlayer.player,
+        team: { id: 0 },
+        skills: { form, tacticalDiscipline, teamwork, experience }
+      }
+    };
+    const mock = createMockProvider();
+    const training = mapTrainingApiToTrainingData([...source.slice(0, 23), redactedEntry]);
+    mock.mockGetTraining.mockResolvedValue(training);
+    const current = await mock.provider.getCurrent();
+    current.calendar = { season: 79, gameWeek: 1221, seasonWeek: 12, date: "2026-12-10" };
+    mock.mockGetTrainingSummary.mockResolvedValue({
+      weeks: [
+        {
+          gameWeek: 1221,
+          season: 79,
+          seasonWeek: 12,
+          date: "2026-12-10",
+          players: { formationTraining: 13, advancedTraining: 10, skillsUp: 11 },
+          juniors: { count: 0, skillsUp: 0 }
+        }
+      ]
+    });
+    vi.mocked(mock.provider.getLivePlayers).mockResolvedValue(
+      source.slice(0, 23).map((entry) => ({ id: entry.id, formation: null }))
+    );
+
+    const payload = await loadSokkerSyncPayload(mock.provider);
+    const result = validateSokkerSyncPayload(payload);
+
+    expect(result.status).toBe("valid");
+    expect(payload.trainingWeeks).toHaveLength(24);
+    expect(payload.trainingWeeks.reduce((total, week) => total + week.skillsChange.up, 0)).toBe(11);
+    expect(payload.trainingReportDiagnostics?.discardedReportReasons).toEqual([]);
+    expect(payload.trainingWeeks).toContainEqual(
+      expect.objectContaining({ playerId: 40425730, gameWeek: 1221 })
+    );
+    expect(payload.players.map((player) => player.id)).not.toContain(40425730);
+    expect(payload.excludedTrainingPlayerIds).toContain(40425730);
+    expect(mock.provider.getPlayer).not.toHaveBeenCalled();
+  });
+
+  it("still rejects an incomplete report even when its current profile is invalid", () => {
+    const entry = createWeek1221Source()[23]!;
+    const source = [
+      {
+        ...entry,
+        player: { ...entry.player, team: { id: 0 } },
+        report: { ...entry.report, skills: { form: 5 } }
+      }
+    ];
+
+    const parsed = mapTrainingApiToTrainingData(source);
+
+    expect(parsed.trainingWeeks).toEqual([]);
+    expect(parsed.reportDiagnostics?.discardedReportReasons).toEqual([
+      expect.objectContaining({
+        playerId: 40425730,
+        sourceWeekId: 1221,
+        reason: "invalid_report",
+        fields: expect.arrayContaining(["skills.stamina", "skills.pace"])
+      })
+    ]);
+  });
+
+  it("hydrates an active player's invalid profile without losing the validated report", async () => {
+    const mock = createMockProvider();
+    const source = structuredClone(fixture.explicit.players);
+    const entry = source[0]!;
+    entry.player.team.id = 0;
+    const knownSkills = new Map(
+      fixture.knownReportSkills.map((report) => [report.playerId, report.skills])
+    );
+    mock.mockGetTraining.mockResolvedValue(mapTrainingApiToTrainingData(source, knownSkills, 1217));
+    const validPlayer = mock.training.players.find((player) => player.id === entry.id)!;
+    vi.mocked(mock.provider.getPlayer).mockResolvedValue(validPlayer);
+    vi.mocked(mock.provider.getLivePlayers).mockResolvedValue(
+      mock.training.players.map((player) => ({ id: player.id, formation: player.formation }))
+    );
+
+    const payload = await loadSokkerSyncPayload(mock.provider);
+    const result = validateSokkerSyncPayload(payload);
+
+    expect(result.status).toBe("valid");
+    expect(mock.provider.getPlayer).toHaveBeenCalledWith(entry.id);
+    expect(payload.players).toContainEqual(expect.objectContaining({ id: entry.id, teamId: 1 }));
+    expect(payload.trainingWeeks).toHaveLength(24);
+    expect(payload.trainingReportDiagnostics?.discardedReportReasons).toEqual([]);
+  });
+});
+
 describe("Sokker week 1217 regression", () => {
   it("requests the explicit week through HTTP and fills only omitted skills from that week", async () => {
     const mockFetch = vi

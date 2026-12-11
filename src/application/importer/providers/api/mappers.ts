@@ -1,4 +1,9 @@
-import { deriveSkillChanges, type StadiumData, type StandLocation, type StandType } from "@atlas/domain";
+import {
+  deriveSkillChanges,
+  type StadiumData,
+  type StandLocation,
+  type StandType
+} from "@atlas/domain";
 import { z } from "zod";
 import { trainingPlayerSchema } from "./training-schema.js";
 import type {
@@ -259,30 +264,8 @@ export function mapTrainingApiToTrainingData(
           skills
         });
         const normalizedPlayer = trainingPlayerSchema.shape.player.safeParse(item.data.player);
-        if (!normalizedPlayer.success) {
-          const profileSkills = z
-            .record(z.string(), z.unknown())
-            .safeParse(item.data.player.skills);
-          const isRedactedProfile =
-            profileSkills.success &&
-            normalizedPlayer.error.issues.every(
-              (issue) =>
-                issue.path[0] === "skills" &&
-                typeof issue.path[1] === "string" &&
-                [
-                  "stamina",
-                  "keeper",
-                  "playmaking",
-                  "passing",
-                  "technique",
-                  "defending",
-                  "striker",
-                  "pace"
-                ].includes(issue.path[1]) &&
-                !Object.hasOwn(profileSkills.data, issue.path[1])
-            );
-          if (!isRedactedProfile) throw normalizedPlayer.error;
-        }
+        // A current profile can be unavailable after a player leaves the club.
+        // Retain the validated historical report; the loader hydrates live roster profiles separately.
         const player = normalizedPlayer.success
           ? mapPlayerApiToPlayer(item.data.id, normalizedPlayer.data)
           : null;
@@ -568,7 +551,9 @@ function mapTrainerSkill(source: SokkerTrainerSkillApiDto): TrainerSkillDto {
 
 export function mapSokkerArenaToStadiumData(raw: unknown): StadiumData {
   const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const source = (obj.arena && typeof obj.arena === "object" ? obj.arena : obj) as Partial<SokkerArenaApiDto>;
+  const source = (
+    obj.arena && typeof obj.arena === "object" ? obj.arena : obj
+  ) as Partial<SokkerArenaApiDto>;
   return {
     name: String(source.name || "Estadio"),
     seats: Number(source.seats || 0),
@@ -580,7 +565,8 @@ export function mapSokkerArenaToStadiumData(raw: unknown): StadiumData {
       mow: Number(source.pitch?.mow ?? 1),
       condition: Number(source.pitch?.condition ?? 100),
       grassType: source.pitch?.grassType !== undefined ? Number(source.pitch.grassType) : undefined,
-      maintenance: source.pitch?.maintenance !== undefined ? Number(source.pitch.maintenance) : undefined,
+      maintenance:
+        source.pitch?.maintenance !== undefined ? Number(source.pitch.maintenance) : undefined,
       logo: source.pitch?.logo
         ? {
             size: Number(source.pitch.logo.size ?? 0),
