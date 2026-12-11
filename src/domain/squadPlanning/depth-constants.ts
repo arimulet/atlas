@@ -8,12 +8,24 @@ export const SQUAD_DEPTH_PROFILE_ORDER: readonly DevelopmentProfile[] = [
   "forward"
 ];
 
-export const SQUAD_PROFILE_REQUIREMENTS: readonly SquadProfileRequirement[] = [
-  { profile: "goalkeeper", minimum: 1, ideal: 2, maximum: 3 },
-  { profile: "defender", minimum: 3, ideal: 4, maximum: 5 },
-  { profile: "midfielder", minimum: 3, ideal: 4, maximum: 5 },
-  { profile: "forward", minimum: 2, ideal: 3, maximum: 4 }
-];
+// Club planning targets; these can later be supplied from club settings.
+export const SQUAD_PLANNING_QUOTAS = {
+  goalkeeper: { principal: 1, advanced: 0, formation: 1 },
+  defender: { principal: 6, advanced: 3, formation: 0 },
+  midfielder: { principal: 6, advanced: 4, formation: 0 },
+  forward: { principal: 3, advanced: 3, formation: 0 }
+} as const;
+
+export const SQUAD_PROFILE_REQUIREMENTS: readonly SquadProfileRequirement[] =
+  SQUAD_DEPTH_PROFILE_ORDER.map((profile) => {
+    const quota = SQUAD_PLANNING_QUOTAS[profile as keyof typeof SQUAD_PLANNING_QUOTAS];
+    return {
+      profile,
+      minimum: quota.principal,
+      ideal: quota.principal,
+      maximum: quota.principal + quota.advanced + quota.formation
+    };
+  });
 
 export const SQUAD_DEPTH_CONFIG: Readonly<SquadDepthAnalysisConfig> = {
   requirements: SQUAD_PROFILE_REQUIREMENTS,

@@ -438,8 +438,9 @@ function buildRisks(
 ): YouthDecisionRisk[] {
   const risks: YouthDecisionRisk[] = [];
   if (context.prospect.confidence === "low") risks.push({ type: "talent_uncertain" });
+  if (evidence.currentValue === null) risks.push({ type: "market_value_uncertain" });
   if (evidence.currentConfidence === null || evidence.currentConfidence === "low") {
-    risks.push({ type: "market_value_uncertain" }, { type: "low_market_evidence" });
+    risks.push({ type: "low_market_evidence" });
   }
   if (context.opportunity.advancedTraining?.opportunity === "unlikely")
     risks.push({ type: "advanced_slot_unlikely" });
