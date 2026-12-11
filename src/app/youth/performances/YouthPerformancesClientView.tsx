@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  fetchRealYouthAcademyPlanning,
+  fetchYouthPerformances,
   syncSokker,
   type ActiveClubInfo
 } from "@/api";
-import type {
-  RealYouthAcademyPlanning
-} from "@/app/types";
+import type { YouthPerformancesResponse } from "@atlas/application";
 import { AppShell } from "@/components/AppShell";
 import { YouthPerformances } from "@/components/Youth/YouthPerformances";
 import type { SokkerImportCredentials } from "@/components/SokkerImporterForm/types";
@@ -46,31 +44,38 @@ export function YouthPerformancesClientView({
   const clubId = activeClub?.id ?? (activeClub?.clubId ? String(activeClub.clubId) : null);
 
   const [isSokkerImportOpen, setIsSokkerImportOpen] = useState(false);
-  const [youthAcademy, setYouthAcademy] = useState<RealYouthAcademyPlanning | null>(null);
+  const [performances, setPerformances] = useState<YouthPerformancesResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
   const loadData = useCallback(async () => {
     try {
-      const youth = await fetchRealYouthAcademyPlanning();
-      setYouthAcademy(youth);
+      setIsLoading(true);
+      setHasLoadError(false);
+      const youth = await fetchYouthPerformances();
+      setPerformances(youth);
       return true;
     } catch {
-      setYouthAcademy(null);
+      setPerformances(null);
+      setHasLoadError(true);
       return false;
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (!isAuthenticated && !authLoading) {
-      setYouthAcademy(null);
+      setPerformances(null);
       return;
     }
 
-    if (isAuthenticated) {
+    if (isAuthenticated && clubId) {
       void loadData();
     }
-  }, [isAuthenticated, authLoading, loadData]);
+  }, [isAuthenticated, authLoading, clubId, loadData]);
 
   const handleSokkerImport = useCallback(
     async (credentials: SokkerImportCredentials) => {
@@ -130,10 +135,11 @@ export function YouthPerformancesClientView({
       onOpenSokkerImport={() => setIsSokkerImportOpen(true)}
       onSokkerImport={handleSokkerImport}
     >
-      <YouthPerformances
+      {hasLoadError ? <p className="atlas-youth-panel__message is-error">Unable to load performances.</p> : <YouthPerformances
         clubId={clubId}
-        youthAcademy={youthAcademy}
-      />
+        data={performances}
+        loading={isLoading}
+      />}
     </AppShell>
   );
 }

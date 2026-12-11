@@ -633,7 +633,7 @@ function createEndpointError(message: string): ImportResponse {
 
 export async function fetchYouthPerformances(
   _clubId?: string
-): Promise<import("@atlas/application").YouthMatchPerformancesDto> {
+): Promise<import("@atlas/application").YouthPerformancesResponse> {
   const response = await fetchAuthenticated("/api/club/youth/performances");
   const body = await response.json();
 
