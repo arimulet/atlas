@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
-import { fetchYouthPerformances, patchYouthObservations } from "@/api";
+import { useState } from "react";
+import { patchYouthObservations } from "@/api";
 import { CountryNameFlag } from "@/components/CountryNameFlag";
 import { PositionBadge } from "@/components/PositionBadge";
 import { skillLevelLabel } from "@/app/view-models/skill-level-label";
-import type { YouthMatchPerformancesDto, RealYouthAcademyPlanning } from "@/app/types";
+import type { YouthPerformancesResponse } from "@atlas/application";
 
 interface YouthPerformancesProps {
   clubId: string | null;
-  youthAcademy: RealYouthAcademyPlanning | null;
+  data: YouthPerformancesResponse | null;
+  loading: boolean;
 }
 
 const EditableObservationCell = ({ 
@@ -47,20 +48,8 @@ const EditableObservationCell = ({
   );
 };
 
-export function YouthPerformances({ clubId, youthAcademy }: YouthPerformancesProps) {
-  const [data, setData] = useState<YouthMatchPerformancesDto | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!clubId) return;
-    setLoading(true);
-    fetchYouthPerformances(clubId).then(res => {
-      setData(res);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, [clubId]);
-
-  if (!youthAcademy || !data) {
+export function YouthPerformances({ clubId, data, loading }: YouthPerformancesProps) {
+  if (!data) {
     return loading ? <p className="atlas-youth-panel__message is-info">Loading performances...</p> : null;
   }
 
@@ -68,7 +57,7 @@ export function YouthPerformances({ clubId, youthAcademy }: YouthPerformancesPro
   const gks = [];
   const fieldPlayers = [];
 
-  for (const player of youthAcademy.derived.players) {
+  for (const player of data.academyPlayers) {
     if (player.status === "promoted") continue;
 
     const stats = data.players[String(player.playerId)];

@@ -115,16 +115,28 @@ export async function getYouthDecisionPlanning(clubId: ClubId): Promise<YouthDec
 }
 
 async function computeYouthDecisionPlanning(clubId: ClubId): Promise<YouthDecisionPlanning> {
+  const startedAt = performance.now();
   const club = await clubRepository.findById(clubId.toString());
   if (!club) throw new Error(`Club not found: ${clubId}`);
 
-  const [squadAssessment, latestSnapshot, juniors, persistedPlayers, trainingWeeks] = await Promise.all([
-    getSquadAssessment(clubId),
+  const [latestSnapshot, juniors, persistedPlayers, trainingWeeks] = await Promise.all([
     snapshotRepository.findLatestByClub(club.clubId),
     juniorRepository.listByClub(club.clubId),
     playerRepository.listByClub(club.clubId),
     trainingWeekRepository.listByClub(club.clubId)
   ]);
+  const loadedAt = performance.now();
+
+  const trainingHistories = buildTrainingHistories(trainingWeeks);
+  const squadAssessment = await getSquadAssessment(clubId, {
+    club,
+    snapshots: latestSnapshot ? [latestSnapshot] : [],
+    trainingWeeks,
+    trainingHistories,
+    marketPlayerMaxAge: YOUTH_PIPELINE_AGE_THRESHOLD,
+    includeMarketComparisons: false
+  });
+  const assessedAt = performance.now();
 
   const advancedTraining = await Promise.resolve()
     .then(() =>
@@ -132,12 +144,14 @@ async function computeYouthDecisionPlanning(clubId: ClubId): Promise<YouthDecisi
         trainingWeeks,
         latestSnapshot ? [latestSnapshot] : [],
         juniors,
-        persistedPlayers
+        persistedPlayers,
+        undefined,
+        { histories: [...trainingHistories.values()] }
       )
     )
     .catch(() => null);
+  const optimizedAt = performance.now();
 
-  const trainingHistories = buildTrainingHistories(trainingWeeks);
   const depthAnalysis = analyzeSquadDepth(squadAssessment.depthPlayers, {
     currentGameWeek: squadAssessment.currentGameWeek
   });
@@ -174,12 +188,27 @@ async function computeYouthDecisionPlanning(clubId: ClubId): Promise<YouthDecisi
       : [];
   });
 
-  return {
+  const result = {
     clubId: String(clubId),
     candidates,
     summary: summarizeYouthDecisions(recommendations),
     advancedTraining
   };
+  if (process.env.ATLAS_PERF_LOG === "1") {
+    const finishedAt = performance.now();
+    console.info("[PlayerDecisions]", {
+      loadMs: Math.round(loadedAt - startedAt),
+      assessmentMs: Math.round(assessedAt - loadedAt),
+      advancedTrainingMs: Math.round(optimizedAt - assessedAt),
+      decisionsMs: Math.round(finishedAt - optimizedAt),
+      totalMs: Math.round(finishedAt - startedAt),
+      players: squadAssessment.depthPlayers.length,
+      candidates: candidates.length,
+      trainingWeeks: trainingWeeks.length,
+      responseBytes: Buffer.byteLength(JSON.stringify(result))
+    });
+  }
+  return result;
 }
 
 function createYouthDecisionContext(

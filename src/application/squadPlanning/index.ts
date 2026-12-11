@@ -99,6 +99,9 @@ export interface SquadAssessmentOptions {
   snapshots?: PersistedSnapshot[];
   trainingWeeks?: PersistedPlayerTrainingWeek[];
   playerId?: number;
+  marketPlayerMaxAge?: number;
+  includeMarketComparisons?: boolean;
+  trainingHistories?: Map<number, TrainingHistory>;
 }
 
 const inFlightSquadAssessments = new Map<string, Promise<SquadAssessmentData>>();
@@ -134,7 +137,13 @@ export async function getSquadAssessment(
 ): Promise<SquadAssessmentData> {
   const cacheKey = options?.playerId === undefined ? String(clubId) : `${clubId}:${options.playerId}`;
   const now = Date.now();
-  const hasCustomOptions = Boolean(options?.snapshots || options?.trainingWeeks);
+  const hasCustomOptions = Boolean(
+    options?.snapshots ||
+      options?.trainingWeeks ||
+      options?.trainingHistories ||
+      options?.marketPlayerMaxAge !== undefined ||
+      options?.includeMarketComparisons === false
+  );
 
   if (!hasCustomOptions) {
     const cached = squadAssessmentCache.get(cacheKey);
@@ -207,7 +216,7 @@ async function computeSquadAssessment(
     };
   }
 
-  const histories = buildTrainingHistories(trainingWeeks);
+  const histories = options?.trainingHistories ?? buildTrainingHistories(trainingWeeks);
   const assignmentsByPlayer = new Map(
     assignments.map((assignment) => [assignment.playerId, assignment])
   );
@@ -234,7 +243,16 @@ async function computeSquadAssessment(
 
   const assessment = assessSquad(contexts);
   const contextByPlayer = new Map(contexts.map((context) => [context.playerId, context]));
-  const marketValues = createMarketValues(contexts, mappedTransfers, effectiveGameWeek);
+  const marketPlayerMaxAge = options?.marketPlayerMaxAge;
+  const marketContexts = marketPlayerMaxAge === undefined
+    ? contexts
+    : contexts.filter((context) => context.age !== null && context.age <= marketPlayerMaxAge);
+  const marketValues = createMarketValues(
+    marketContexts,
+    mappedTransfers,
+    effectiveGameWeek,
+    options?.includeMarketComparisons !== false
+  );
   const depthPlayers: SquadDepthPlayer[] = assessment.players.map((playerAssessment) => {
     const context = contextByPlayer.get(playerAssessment.playerId);
     const marketValue = marketValues.get(playerAssessment.playerId);
@@ -471,7 +489,8 @@ function buildPlayerContext(
 function createMarketValues(
   contexts: readonly SquadPlayerContext[],
   transfers: import("@atlas/domain").PlayerTransferRecord[],
-  currentGameWeek: number | null = null
+  currentGameWeek: number | null = null,
+  includeComparisons = true
 ): Map<number, MarketValueEntry> {
   const values = new Map<number, MarketValueEntry>();
 
@@ -511,7 +530,7 @@ function createMarketValues(
       null;
     try {
       trainingComparison =
-        context.developmentPlan && context.trainingPath
+        includeComparisons && context.developmentPlan && context.trainingPath
           ? createMarketTrainingComparison(context, player, current, projection, transfers)
           : null;
     } catch {
@@ -519,7 +538,11 @@ function createMarketValues(
     }
 
     let formationContinuation: MarketValueEntry["formationContinuation"] = null;
-    if (projection && context.projection?.assumptions.trainingKind === "advanced") {
+    if (
+      includeComparisons &&
+      projection &&
+      context.projection?.assumptions.trainingKind === "advanced"
+    ) {
       try {
         formationContinuation = createMarketFormationContinuation(context, player, projection, current, transfers);
       } catch {

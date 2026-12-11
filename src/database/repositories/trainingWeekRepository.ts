@@ -43,12 +43,14 @@ export class MongoTrainingWeekRepository {
   }
 
   async listByClub(clubId: number): Promise<PersistedPlayerTrainingWeek[]> {
-    const [weeks, snapshots] = await Promise.all([
-      TrainingWeekModel.find({ clubId }).sort({ gameWeek: 1, playerId: 1 }),
-      loadTrainingSnapshots(clubId)
-    ]);
+    const weeks = await TrainingWeekModel.find({ clubId })
+      .sort({ gameWeek: 1, playerId: 1 })
+      .lean();
+    const snapshots = weeks.some((week) => Object.keys(readSkills(week.skills)).length === 0)
+      ? await loadTrainingSnapshots(clubId)
+      : [];
     const snapshotIndex = buildTrainingSnapshotIndex(snapshots);
-    return weeks.map((week) => mapTrainingWeek(week.toObject(), snapshotIndex));
+    return weeks.map((week) => mapTrainingWeek(week, snapshotIndex));
   }
 
   async listByPlayer(clubId: number, playerId: number): Promise<PersistedPlayerTrainingWeek[]> {
