@@ -8,7 +8,7 @@ import {
   type YouthDecisionMessage,
   type YouthDecisionViewModel
 } from "./youth-decision-view-model";
-import { capitalize, formatGameWeek, formatRank, formatWeeks } from "@/app/formatters";
+import { capitalize, formatSokkerSeasonWeek, formatRank, formatWeeks } from "@/app/formatters";
 
 interface YouthDecisionCardProps {
   model: YouthDecisionViewModel;
@@ -87,16 +87,12 @@ export function YouthDecisionCard({ model, onSelectPlayer }: YouthDecisionCardPr
             <MetricRow label="Club fit" value={<ClubFitBadge label={model.clubFitLabel} />} />
             <MetricRow label="Future squad need" value={<ClubFitBadge label={model.squadNeedLabel} />} />
             <MetricRow label="Succession fit" value={<ClubFitBadge label={model.successionLabel} />} />
-            <MetricRow label="Resource competition" value={model.resourceCompetitionLabel} />
+            <MetricRow label="Resource competition" value={<ResourceCompetitionBadge label={model.resourceCompetitionLabel} />} />
             <MessageGroup title="Squad signals" messages={supportingReasons} />
           </DetailSection>
 
           <DetailSection title="Development">
             <MetricRow label="Opportunity" value={model.developmentOpportunityLabel} />
-            <MetricRow
-              label="Recommended profile"
-              value={<PositionBadge position={model.development.recommendedProfileLabel} />}
-            />
             {profileChanged ? (
               <MetricRow
                 label="Original profile"
@@ -105,7 +101,17 @@ export function YouthDecisionCard({ model, onSelectPlayer }: YouthDecisionCardPr
             ) : null}
             <MetricRow
               label="Projection status"
-              value={`${model.development.forecastStatusLabel} · ${model.development.forecastConfidenceLabel}`}
+              value={
+                <span className="atlas-youth-projection-badges">
+                  <span className={`atlas-youth-projection-badge is-${model.development.forecastStatusLabel.toLowerCase()}`}>
+                    {model.development.forecastStatusLabel}
+                  </span>
+                  <ConfidenceBadge
+                    level={model.candidate.developmentProjection?.confidence ?? null}
+                    label={model.development.forecastConfidenceLabel}
+                  />
+                </span>
+              }
             />
             <MetricRow label="Next planned skill-up" value={model.development.nextSkillUpLabel} />
             <MetricRow
@@ -136,13 +142,20 @@ export function YouthDecisionCard({ model, onSelectPlayer }: YouthDecisionCardPr
               <MetricRow label="Outgoing players" value={String(model.succession.outgoingCount)} />
               <MetricRow
                 label="Needed"
-                value={formatGameWeek(model.succession.requiredReadyGameWeek)}
+                value={formatSokkerSeasonWeek(model.succession.requiredReadyGameWeek)}
               />
               <MetricRow
                 label="Projected ready"
-                value={formatGameWeek(model.succession.projectedReadyGameWeek)}
+                value={formatSokkerSeasonWeek(model.succession.projectedReadyGameWeek)}
               />
-              <MetricRow label="Timing" value={model.succession.timingLabel} />
+              <MetricRow
+                label="Timing"
+                value={
+                  <span className={`atlas-youth-timing-badge is-${model.succession.timingLabel.toLowerCase().replace(/\s+/g, "-")}`}>
+                    {model.succession.timingLabel}
+                  </span>
+                }
+              />
             </DetailSection>
           ) : null}
 
@@ -168,10 +181,13 @@ export function YouthDecisionCard({ model, onSelectPlayer }: YouthDecisionCardPr
                   value.
                 </p>
               ) : null}
-              <MetricRow label="Economic confidence" value={model.economicConfidenceLabel} />
+              <MetricRow
+                label="Economic confidence"
+                value={<ConfidenceBadge level={model.economicConfidence} label={capitalize(model.economicConfidence)} />}
+              />
               <MetricRow
                 label="Current market estimate confidence"
-                value={model.market.confidence ? capitalize(model.market.confidence) : "Unknown"}
+                value={<ConfidenceBadge level={model.market.confidence} label={model.market.confidence ? capitalize(model.market.confidence) : "Unknown"} />}
               />
               {model.market.comparableSales !== null ? (
                 <MetricRow label="Comparable sales" value={String(model.market.comparableSales)} />
@@ -211,6 +227,14 @@ function DetailSection({ title, children }: { title: string; children: ReactNode
       {children}
     </section>
   );
+}
+
+function ConfidenceBadge({ level, label }: { level: "high" | "medium" | "low" | null; label: string }) {
+  return <span className={`atlas-youth-confidence-badge is-${level ?? "unknown"}`}>{label}</span>;
+}
+
+function ResourceCompetitionBadge({ label }: { label: string }) {
+  return <span className={`atlas-youth-resource-badge is-${label.toLowerCase()}`}>{label}</span>;
 }
 
 function MetricRow({ label, value }: { label: string; value: ReactNode }) {
