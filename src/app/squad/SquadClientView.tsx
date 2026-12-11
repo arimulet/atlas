@@ -4,10 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   fetchClubDiagnostic,
-  fetchPlayerDevelopment,
+  fetchSquadPlayers,
   fetchSquadPlanning,
-  fetchTrainingPageData,
-  fetchWeeklyTrainingIntelligence,
   resetSquadRoleAssignment,
   saveSquadRoleAssignment,
   syncSokker,
@@ -63,7 +61,7 @@ export function SquadClientView({ initialServerUser, initialClub }: SquadClientV
   const [training, setTraining] = useState<TrainingPageData | null>(null);
   const [trainingDiagnostic, setTrainingDiagnostic] = useState<ImportResponse["diagnostic"]>(null);
   const [weeklyTrainingIntelligence, setWeeklyTrainingIntelligence] =
-    useState<WeeklyTrainingIntelligence | null>(null);
+    useState<Pick<WeeklyTrainingIntelligence, "recommendations"> | null>(null);
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
@@ -87,15 +85,10 @@ export function SquadClientView({ initialServerUser, initialClub }: SquadClientV
     void fetchClubDiagnostic()
       .then((diag) => setTrainingDiagnostic(diag))
       .catch(() => setTrainingDiagnostic(null));
-    void fetchWeeklyTrainingIntelligence()
-      .then((intel) => setWeeklyTrainingIntelligence(intel))
-      .catch(() => setWeeklyTrainingIntelligence(null));
 
     try {
-      const [dev, train] = await Promise.all([
-        fetchPlayerDevelopment(),
-        fetchTrainingPageData()
-      ]);
+      const { development: dev, training: train } = await fetchSquadPlayers();
+      setWeeklyTrainingIntelligence(dev.trainingRecommendations ? { recommendations: dev.trainingRecommendations } : null);
 
       setPlayerDevelopment(dev);
       setTraining(train);

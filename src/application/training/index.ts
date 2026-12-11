@@ -4,6 +4,7 @@ import {
   MongoPlayerRepository,
   MongoSnapshotRepository,
   MongoTrainingWeekRepository,
+  type PersistedClub,
   type PersistedJunior,
   type PersistedPlayer,
   type PersistedPlayerSkills,
@@ -43,6 +44,7 @@ import type {
   WeeklyTrainingReport
 } from "@atlas/domain";
 import type { ClubId } from "../types.js";
+import { getPlayerDevelopmentFromLoadedData } from "../playerDevelopment/index.js";
 import type { PlayerTrainingWeekDto } from "../importer/types.js";
 import type { TrainingPageData, WeeklyTrainingIntelligence } from "./types.js";
 
@@ -200,8 +202,19 @@ const trainingPageDataCache = new Map<string, { data: TrainingPageData; timestam
 const inFlightTrainingIntelligence = new Map<string, Promise<WeeklyTrainingIntelligence>>();
 const trainingIntelligenceCache = new Map<string, { data: WeeklyTrainingIntelligence; timestamp: number }>();
 const TRAINING_CACHE_TTL_MS = 60_000;
+const squadPlayersCache = new Map<string, { data: Awaited<ReturnType<typeof loadSquadPlayersData>>; timestamp: number }>();
+const inFlightSquadPlayers = new Map<string, Promise<Awaited<ReturnType<typeof loadSquadPlayersData>>>>();
+let squadPlayersGeneration = 0;
 
 export function invalidateTrainingCache(clubId?: ClubId): void {
+  squadPlayersGeneration++;
+  if (clubId) {
+    squadPlayersCache.delete(String(clubId));
+    inFlightSquadPlayers.delete(String(clubId));
+  } else {
+    squadPlayersCache.clear();
+    inFlightSquadPlayers.clear();
+  }
   if (clubId) {
     const key = String(clubId);
     trainingPageDataCache.delete(key);
@@ -210,6 +223,51 @@ export function invalidateTrainingCache(clubId?: ClubId): void {
     trainingPageDataCache.clear();
     trainingIntelligenceCache.clear();
   }
+}
+
+function buildTrainingPageFromLoadedData(
+  club: PersistedClub, snapshots: PersistedSnapshot[], history: PersistedPlayerTrainingWeek[], persistedPlayers: PersistedPlayer[]
+) {
+  const latestSnapshot = snapshots.at(-1) ?? null;
+  const previousSnapshot = snapshots.at(-2) ?? null;
+  const latestByPlayer = new Map<number, (typeof history)[number]>();
+  const persistedPlayerById = new Map(persistedPlayers.map((player) => [player.playerId, player]));
+
+  for (const report of history) {
+    latestByPlayer.set(report.playerId, report);
+  }
+
+  const histories = buildTrainingHistories(history);
+  const talentByPlayer = new Map<number, ReturnType<typeof estimateTalentFromTrainingHistory>>();
+  for (const h of histories) {
+    talentByPlayer.set(h.playerId, estimateTalentFromTrainingHistory(h));
+  }
+
+  const previousPlayerValues = new Map(
+    previousSnapshot?.players.map((previousPlayer) => [
+      previousPlayer.playerId,
+      previousPlayer.value
+    ]) ?? []
+  );
+
+  const training: TrainingPageData = {
+    snapshotId: latestSnapshot?.id ?? null,
+    snapshotDate: latestSnapshot?.snapshotDate.toISOString().slice(0, 10) ?? null,
+    configuration: club.training,
+    players:
+      latestSnapshot?.players.map((player) =>
+        mapPlayer(
+          player,
+          previousPlayerValues.get(player.playerId) ?? null,
+          latestByPlayer,
+          talentByPlayer.get(player.playerId) ?? null,
+          persistedPlayerById.get(player.playerId) ?? null
+        )
+      ) ?? [],
+    history
+  };
+
+  return { training, histories, talentByPlayer };
 }
 
 export async function getTrainingPageData(clubId: ClubId): Promise<TrainingPageData> {
@@ -236,44 +294,7 @@ export async function getTrainingPageData(clubId: ClubId): Promise<TrainingPageD
       trainingWeekRepository.listByClub(club.clubId),
       playerRepository.listByClub(club.clubId)
     ]);
-    const latestSnapshot = snapshots.at(-1) ?? null;
-    const previousSnapshot = snapshots.at(-2) ?? null;
-    const latestByPlayer = new Map<number, (typeof history)[number]>();
-    const persistedPlayerById = new Map(persistedPlayers.map((player) => [player.playerId, player]));
-
-    for (const report of history) {
-      latestByPlayer.set(report.playerId, report);
-    }
-
-    const histories = buildTrainingHistories(history);
-    const talentByPlayer = new Map<number, ReturnType<typeof estimateTalentFromTrainingHistory>>();
-    for (const h of histories) {
-      talentByPlayer.set(h.playerId, estimateTalentFromTrainingHistory(h));
-    }
-
-    const previousPlayerValues = new Map(
-      previousSnapshot?.players.map((previousPlayer) => [
-        previousPlayer.playerId,
-        previousPlayer.value
-      ]) ?? []
-    );
-
-    const result: TrainingPageData = {
-      snapshotId: latestSnapshot?.id ?? null,
-      snapshotDate: latestSnapshot?.snapshotDate.toISOString().slice(0, 10) ?? null,
-      configuration: club.training,
-      players:
-        latestSnapshot?.players.map((player) =>
-          mapPlayer(
-            player,
-            previousPlayerValues.get(player.playerId) ?? null,
-            latestByPlayer,
-            talentByPlayer.get(player.playerId) ?? null,
-            persistedPlayerById.get(player.playerId) ?? null
-          )
-        ) ?? [],
-      history
-    };
+    const { training: result } = buildTrainingPageFromLoadedData(club, snapshots, history, persistedPlayers);
 
     trainingPageDataCache.set(cacheKey, { data: result, timestamp: Date.now() });
     return result;
@@ -285,6 +306,44 @@ export async function getTrainingPageData(clubId: ClubId): Promise<TrainingPageD
 
   inFlightTrainingPageData.set(cacheKey, executionPromise);
   return executionPromise;
+}
+
+async function loadSquadPlayersData(clubId: ClubId) {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) throw new Error(`Club not found: ${clubId}`);
+  const [snapshots, history, players] = await Promise.all([
+    snapshotRepository.listByClub(club.clubId), trainingWeekRepository.listByClub(club.clubId), playerRepository.listByClub(club.clubId)
+  ]);
+  const { training, histories, talentByPlayer } = buildTrainingPageFromLoadedData(club, snapshots, history, players);
+  const development = getPlayerDevelopmentFromLoadedData(clubId, club, snapshots);
+  let recommendations: PlayerTrainingRecommendation[] | null = null;
+  try {
+    recommendations = histories.length === 0 ? [] : buildTrainingRecommendationData(
+      snapshots, players, histories, talentByPlayer, undefined, club.training
+    ).recommendations;
+  } catch (error) {
+    console.error("Failed to calculate squad training recommendations", error);
+  }
+  return { training, development: { ...development, trainingRecommendations: recommendations } };
+}
+
+export async function getSquadPlayersData(clubId: ClubId) {
+  const key = String(clubId);
+  const cached = squadPlayersCache.get(key);
+  if (cached && Date.now() - cached.timestamp < TRAINING_CACHE_TTL_MS) return cached.data;
+  const existing = inFlightSquadPlayers.get(key);
+  if (existing) return existing;
+  const generation = squadPlayersGeneration;
+  const pending = loadSquadPlayersData(clubId).then((data) => {
+    if (generation === squadPlayersGeneration && data.development.trainingRecommendations !== null) {
+      squadPlayersCache.set(key, { data, timestamp: Date.now() });
+    }
+    return data;
+  }).finally(() => {
+    if (inFlightSquadPlayers.get(key) === pending) inFlightSquadPlayers.delete(key);
+  });
+  inFlightSquadPlayers.set(key, pending);
+  return pending;
 }
 
 export async function getPlayerTrainingHistory(clubId: ClubId, playerId: number): Promise<PersistedPlayerTrainingWeek[]> {
@@ -690,21 +749,12 @@ export async function getAdvancedTrainingOptimization(
   );
 }
 
-export function buildWeeklyTrainingIntelligenceFromLoadedData(
-  reports: PersistedPlayerTrainingWeek[],
-  snapshots: PersistedSnapshot[],
-  juniors: PersistedJunior[],
-  persistedPlayers: PersistedPlayer[],
-  gameWeek?: number,
-  trainingConfiguration?: TrainingPageData["configuration"] | null
-): WeeklyTrainingIntelligence {
+function buildTrainingRecommendationData(
+  snapshots: PersistedSnapshot[], persistedPlayers: PersistedPlayer[], histories: TrainingHistory[],
+  talentByPlayer: Map<number, ReturnType<typeof estimateTalentFromTrainingHistory>>,
+  gameWeek?: number, trainingConfiguration?: TrainingPageData["configuration"] | null
+) {
   const persistedPlayerMap = new Map(persistedPlayers.map((p) => [p.playerId, p]));
-  const histories = buildTrainingHistories(reports);
-  const talentByPlayer = new Map<number, ReturnType<typeof estimateTalentFromTrainingHistory>>();
-  for (const history of histories) {
-    talentByPlayer.set(history.playerId, estimateTalentFromTrainingHistory(history));
-  }
-
   const talents = new Map<number, number | null>();
   for (const [playerId, estimate] of talentByPlayer) {
     talents.set(playerId, estimate.value);
@@ -765,6 +815,21 @@ export function buildWeeklyTrainingIntelligenceFromLoadedData(
       ];
     })
   );
+
+  return { weeklyReport, recommendations };
+}
+
+export function buildWeeklyTrainingIntelligenceFromLoadedData(
+  reports: PersistedPlayerTrainingWeek[],
+  snapshots: PersistedSnapshot[],
+  juniors: PersistedJunior[],
+  persistedPlayers: PersistedPlayer[],
+  gameWeek?: number,
+  trainingConfiguration?: TrainingPageData["configuration"] | null
+): WeeklyTrainingIntelligence {
+  const histories = buildTrainingHistories(reports);
+  const talentByPlayer = new Map(histories.map((history) => [history.playerId, estimateTalentFromTrainingHistory(history)]));
+  const { weeklyReport, recommendations } = buildTrainingRecommendationData(snapshots, persistedPlayers, histories, talentByPlayer, gameWeek, trainingConfiguration);
 
   const advancedOptimization = buildAdvancedTrainingOptimizationFromLoadedData(
     reports,
