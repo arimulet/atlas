@@ -20,6 +20,7 @@ interface MarketProjectionChartCurrentValue {
 }
 
 interface CreateMarketProjectionChartDataInput {
+  currentAge: number | null;
   currentMarketValue: MarketProjectionChartCurrentValue | null | undefined;
   currentSkills?: Record<string, number> | null;
   formatSkill: (skill: DevelopmentPlanPathRow["skill"]) => string;
@@ -45,6 +46,7 @@ export interface MarketProjectionChartDatum {
 }
 
 export function createMarketProjectionChartData({
+  currentAge,
   currentMarketValue,
   currentSkills,
   formatSkill,
@@ -72,7 +74,7 @@ export function createMarketProjectionChartData({
         minimumValueLabel: currentMarketValue.range?.low.label ?? null,
         maximumValue: currentMarketValue.range?.high.value ?? null,
         maximumValueLabel: currentMarketValue.range?.high.label ?? null,
-        timelineLabel: projectionTimelineLabel(points[0]?.age ?? "—", currentGameWeek),
+        timelineLabel: projectionTimelineLabel(currentAge === null ? "—" : String(currentAge), currentGameWeek),
         confidence: currentMarketValue.confidence.label,
         basedOnFundamentalOnly: currentMarketValue.basedOnFundamentalOnly ?? false,
         projectedSkills: step0Skills,

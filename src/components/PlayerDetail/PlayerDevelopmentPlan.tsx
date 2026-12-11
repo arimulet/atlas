@@ -47,6 +47,7 @@ import {
 } from "./development-path-visibility";
 
 interface PlayerDevelopmentPlanProps {
+  currentAge: number | null;
   plan: DevelopmentPlanViewModel | null;
   marketValue:
     import("@/app/view-models/market-value-view-model").PlayerMarketValueViewModel | null;
@@ -59,6 +60,7 @@ interface PlayerDevelopmentPlanProps {
 }
 
 export function PlayerDevelopmentPlan({
+  currentAge,
   plan,
   marketValue,
   currentSkills,
@@ -152,6 +154,7 @@ export function PlayerDevelopmentPlan({
       <DevelopmentImpactDashboard plan={plan} marketValue={marketValue} />
       {marketValue?.projection?.points && marketValue.projection.points.length > 0 && (
         <MarketProjectionChart
+          currentAge={currentAge}
           points={marketValue.projection.points}
           path={plan.path}
           currentMarketValue={marketValue.current}
@@ -1040,12 +1043,14 @@ export function MarketProjectionChartTooltip({
 }
 
 function MarketProjectionChart({
+  currentAge,
   points,
   path,
   currentMarketValue,
   currentSkills,
   formationContinuation
 }: {
+  currentAge: number | null;
   points: import("@/app/view-models/market-value-view-model").ProjectionPointViewModel[];
   path: DevelopmentPlanPathRow[];
   currentMarketValue?: import("@/app/view-models/market-value-view-model").PlayerMarketValueViewModel["current"] | null;
@@ -1057,6 +1062,7 @@ function MarketProjectionChart({
   const currencySymbol = marketCurrencySymbol(points);
   const formationByStep = new Map(formationContinuation?.points.map(({ step, value }) => [step, value]));
   const data = createMarketProjectionChartData({
+    currentAge,
     currentMarketValue,
     currentSkills,
     formatSkill: skillLabel,
