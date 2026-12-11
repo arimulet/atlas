@@ -161,6 +161,7 @@ function DevelopmentPlanSection({ clubId, player, training, marketValue, onTarge
 
   return (
     <PlayerDevelopmentPlan
+      currentAge={player.player.age}
       plan={developmentPlan.plan}
       marketValue={marketValue}
       currentSkills={currentSkills}

@@ -25,8 +25,51 @@ const formatSkill = (skill: DevelopmentPlanPathRow["skill"]): string =>
   skill === "defender" ? "Defending" : skill;
 
 describe("createMarketProjectionChartData", () => {
+  it("shows the current age at Step 0 when the first step crosses a season boundary", () => {
+    const data = createMarketProjectionChartData({
+      currentAge: 18,
+      currentMarketValue: {
+        expected: { value: 2_000_000, label: "$2,000,000" },
+        range: null,
+        confidence: { level: "high", label: "High confidence" }
+      },
+      formatSkill,
+      path: [{ ...path[0]!, cumulativeWeeks: 2, estimatedGameWeek: 1211 }],
+      points: [{
+        step: 1,
+        label: "Step 1",
+        value: { value: 2_500_000, label: "$2,500,000" },
+        range: null,
+        weeks: 2,
+        age: "~19",
+        confidence: { level: "high", label: "High confidence" },
+        basedOnFundamentalOnly: false
+      }]
+    });
+
+    expect(data[0]?.timelineLabel).toBe("Age 18 · W13");
+    expect(data[1]?.timelineLabel).toBe("Age 19 · W2");
+  });
+
+  it("shows an unavailable age when the current age is unknown", () => {
+    const data = createMarketProjectionChartData({
+      currentAge: null,
+      currentMarketValue: {
+        expected: { value: 2_000_000, label: "$2,000,000" },
+        range: null,
+        confidence: { level: "low", label: "Low confidence" }
+      },
+      formatSkill,
+      path: [],
+      points: []
+    });
+
+    expect(data[0]?.timelineLabel).toBe("Age unavailable");
+  });
+
   it("includes the current and projected minimum, expected and maximum values", () => {
     const data = createMarketProjectionChartData({
+      currentAge: 18,
       currentMarketValue: {
         expected: { value: 2_000_000, label: "$2,000,000" },
         range: {
@@ -96,6 +139,7 @@ describe("createMarketProjectionChartData", () => {
     };
 
     const data = createMarketProjectionChartData({
+      currentAge: 18,
       currentMarketValue: {
         expected: { value: 2_000_000, label: "$2,000,000" },
         range: null,
@@ -119,7 +163,7 @@ describe("createMarketProjectionChartData", () => {
 
     expect(data[0]?.projectedSkills?.defender).toBe(10);
     expect(data[1]?.projectedSkills?.defender).toBe(11);
-    expect(data[0]?.timelineLabel).toBe("Age 18.1 · W4");
+    expect(data[0]?.timelineLabel).toBe("Age 18 · W4");
     expect(data[1]?.timelineLabel).toBe("Age 18.1 · W8");
 
     const tooltipHtml = renderToStaticMarkup(
@@ -135,6 +179,7 @@ describe("createMarketProjectionChartData", () => {
 
   it("leaves the range lines empty when a projected step has no range", () => {
     const data = createMarketProjectionChartData({
+      currentAge: 18,
       currentMarketValue: null,
       formatSkill,
       path: [],
