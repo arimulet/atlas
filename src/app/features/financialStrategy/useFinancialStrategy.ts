@@ -24,6 +24,7 @@ export interface UseFinancialStrategyInput {
   clubId: string | null;
   currency: string | null;
   squadPlanning: SquadPlanningBundle | null;
+  refreshKey?: number;
 }
 
 export interface FinancialStrategyState {
@@ -51,7 +52,8 @@ export interface FinancialStrategyState {
 export function useFinancialStrategy({
   clubId,
   currency,
-  squadPlanning
+  squadPlanning,
+  refreshKey
 }: UseFinancialStrategyInput): FinancialStrategyState {
   const [data, setData] = useState<FinancialStrategyData | null>(null);
   const [status, setStatus] = useState<FinancialStrategyState["status"]>(
@@ -96,7 +98,7 @@ export function useFinancialStrategy({
     return () => {
       isCurrent = false;
     };
-  }, [clubId]);
+  }, [clubId, refreshKey]);
 
   const simulateInvestment = useCallback(
     async (amount: number): Promise<void> => {

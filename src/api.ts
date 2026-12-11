@@ -5,6 +5,7 @@ import type {
   PlayerDevelopment,
   RealYouthAcademyPlanning,
   SquadPlanningData,
+  SquadPlanningBundle,
   TrainingPageData,
   TrainingReport,
   WeeklyTrainingIntelligence,
@@ -93,12 +94,14 @@ interface ClientCacheEntry {
 
 const clientInFlight = new Map<string, Promise<ClientCacheEntry>>();
 const clientCache = new Map<string, ClientCacheEntry>();
+let clientCacheVersion = 0;
 const CLIENT_CACHE_TTL_MS = 20_000; // 20 seconds TTL for idempotent GET queries
 
 const isClientContext = typeof window !== "undefined" || process.env.NODE_ENV === "test";
 
 export function invalidateClientApiCache(): void {
   if (isClientContext) {
+    clientCacheVersion += 1;
     clientCache.clear();
     clientInFlight.clear();
   }
@@ -194,10 +197,15 @@ async function fetchAuthenticated(
   // Non-GET requests or server-side requests run directly without global memory caching
   if (!isGet || !isClientContext) {
     const { headers, url } = await resolveAuthAndHeaders(init.headers, input);
-    return fetch(url, { ...init, headers });
+    try {
+      return await fetch(url, { ...init, headers });
+    } finally {
+      if (!isGet) invalidateClientApiCache();
+    }
   }
 
   // GET in client context: register inFlight promise SYNCHRONOUSLY before any await
+  const version = clientCacheVersion;
   const inFlightPromise = (async () => {
     const { headers, url } = await resolveAuthAndHeaders(init.headers, input);
     const response = await fetch(url, { ...init, headers });
@@ -210,12 +218,12 @@ async function fetchAuthenticated(
       timestamp: Date.now()
     };
 
-    if (response.ok) {
+    if (response.ok && version === clientCacheVersion) {
       clientCache.set(cacheKey, entry);
     }
     return entry;
   })().finally(() => {
-    clientInFlight.delete(cacheKey);
+    if (clientInFlight.get(cacheKey) === inFlightPromise) clientInFlight.delete(cacheKey);
   });
 
   clientInFlight.set(cacheKey, inFlightPromise);
@@ -379,6 +387,18 @@ export async function fetchPlayerDevelopment(_clubId?: string): Promise<PlayerDe
   }
 
   return body;
+}
+
+export async function fetchActionQueue(): Promise<{ squad: SquadPlanningBundle | null; financial: FinancialStrategyData | null }> {
+  const response = await fetchAuthenticated("/api/players/action-queue");
+  if (!response.ok) throw new Error("Action queue could not be loaded.");
+  return response.json();
+}
+
+export async function fetchPlayersWatch(): Promise<{ dashboard: ClubDashboard | null; youth: RealYouthAcademyPlanning | null }> {
+  const response = await fetchAuthenticated("/api/players/players-watch");
+  if (!response.ok) throw new Error("Player signals could not be loaded.");
+  return response.json();
 }
 
 export async function fetchSquadPlanning(_clubId?: string): Promise<SquadPlanningData> {

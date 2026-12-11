@@ -388,10 +388,18 @@
   text-transform: uppercase;
 }
 
-.atlas .atlas-squad-planning-summary h2 {
+.atlas .atlas-squad-planning-summary > div:first-child > strong {
   color: var(--atlas-text);
+  display: block;
   font-size: 1.12rem;
   margin: 5px 0 0;
+}
+
+.atlas .atlas-squad-panel--profiles .atlas-squad-planning-summary {
+  background: transparent;
+  border: 0;
+  margin: 0 0 16px;
+  padding: 0;
 }
 
 .atlas .atlas-squad-planning-summary__roles {

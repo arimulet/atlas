@@ -12,40 +12,50 @@ import {
 import { getSquadAssessment } from "../squadPlanning/index.js";
 import type { SquadAssessmentData } from "../squadPlanning/types.js";
 import type { ClubId } from "../types.js";
+import { financialCacheVersion, invalidateFinancialAssessmentCache } from "./cache-version.js";
+import { measureActionQueue, recordActionQueueCache } from "../action-queue-timing.js";
+
+export { invalidateFinancialAssessmentCache };
 
 const clubRepository = new MongoClubRepository();
 const snapshotRepository = new MongoSnapshotRepository();
 
-const inFlightFinancialAssessments = new Map<string, Promise<ClubFinancialAssessment>>();
-const financialAssessmentCache = new Map<string, { data: ClubFinancialAssessment; timestamp: number }>();
+const inFlightFinancialAssessments = new Map<string, { version: string; promise: Promise<ClubFinancialAssessment> }>();
+const financialAssessmentCache = new Map<string, { data: ClubFinancialAssessment; timestamp: number; version: string }>();
 const FINANCIAL_ASSESSMENT_CACHE_TTL_MS = 60 * 1000;
 
 export async function getClubFinancialAssessment(clubId: ClubId): Promise<ClubFinancialAssessment> {
   const cacheKey = String(clubId);
   const now = Date.now();
+  const version = financialCacheVersion(clubId);
 
   const cached = financialAssessmentCache.get(cacheKey);
-  if (cached && now - cached.timestamp < FINANCIAL_ASSESSMENT_CACHE_TTL_MS) {
+  if (cached && cached.version === version && now - cached.timestamp < FINANCIAL_ASSESSMENT_CACHE_TTL_MS) {
+    recordActionQueueCache("financial", "hit");
     return cached.data;
   }
 
   const inFlight = inFlightFinancialAssessments.get(cacheKey);
-  if (inFlight) {
-    return inFlight;
+  if (inFlight?.version === version) {
+    recordActionQueueCache("financial", "inflight");
+    return inFlight.promise;
   }
 
+  recordActionQueueCache("financial", "miss");
   const promise = (async () => {
-    try {
-      const context = await getClubFinancialContext(clubId);
+      const context = await measureActionQueue("financial_context", () => getClubFinancialContext(clubId));
       const assessment = assessClubFinancialPosition(context);
-      financialAssessmentCache.set(cacheKey, { data: assessment, timestamp: Date.now() });
+      if (financialCacheVersion(clubId) === version) {
+        financialAssessmentCache.set(cacheKey, { data: assessment, timestamp: Date.now(), version });
+      }
       return assessment;
-    } finally {
-      inFlightFinancialAssessments.delete(cacheKey);
-    }
-  })();
+  })().finally(() => {
+      if (inFlightFinancialAssessments.get(cacheKey)?.promise === promise) {
+        inFlightFinancialAssessments.delete(cacheKey);
+      }
+  });
 
-  inFlightFinancialAssessments.set(cacheKey, promise);
+  inFlightFinancialAssessments.set(cacheKey, { version, promise });
   return promise;
 }
 
@@ -55,11 +65,11 @@ export async function getClubFinancialPosition(clubId: ClubId): Promise<ClubFina
 }
 
 export async function getClubFinancialContext(clubId: ClubId): Promise<FinancialPositionContext> {
-  const club = await clubRepository.findById(clubId.toString());
+  const club = await measureActionQueue("financial_club", () => clubRepository.findById(clubId.toString()));
   if (!club) throw new Error(`Club not found: ${clubId}`);
 
   const [latest, squadAssessment] = await Promise.all([
-    snapshotRepository.findLatestByClub(club.clubId),
+    measureActionQueue("financial_snapshot", () => snapshotRepository.findLatestByClub(club.clubId)),
     getSquadAssessment(clubId)
   ]);
   const roleByPlayer = new Map(

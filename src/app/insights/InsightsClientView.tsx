@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  fetchClubDashboard,
   fetchClubDiagnostic,
-  fetchRealYouthAcademyPlanning,
-  fetchSquadDepthAnalysis,
-  fetchSquadPlanning,
-  fetchSquadPlanningRecommendations,
+  fetchPlayersWatch,
+  fetchActionQueue,
   syncSokker,
+  type FinancialStrategyData,
   type ActiveClubInfo
 } from "@/api";
 import type {
@@ -26,7 +24,7 @@ import { pathForMainView, pathForPlayerDetail } from "@/app/routing";
 import { useAuth, markSessionAsServerValidated } from "@/context/AuthContext";
 import { useClub } from "@/context/ClubContext";
 import { AuthScreen } from "@/components/Auth/AuthScreen";
-import { useFinancialStrategy } from "@/app/features/financialStrategy/useFinancialStrategy";
+import { createFinancialStrategyViewModel } from "@/app/features/financialStrategy/financial-strategy-view-model";
 import type { ServerSessionUser } from "@/lib/session";
 
 interface InsightsClientViewProps {
@@ -34,10 +32,7 @@ interface InsightsClientViewProps {
   initialClub: ActiveClubInfo | null;
 }
 
-export function InsightsClientView({
-  initialServerUser,
-  initialClub
-}: InsightsClientViewProps) {
+export function InsightsClientView({ initialServerUser, initialClub }: InsightsClientViewProps) {
   const { user, loading: authLoading } = useAuth();
   const { club: clientClub, hydrateClub } = useClub();
   const router = useRouter();
@@ -61,43 +56,70 @@ export function InsightsClientView({
   const [youthAcademy, setYouthAcademy] = useState<RealYouthAcademyPlanning | null>(null);
   const [squadPlanningStatus, setSquadPlanningStatus] = useState<DashboardStatus>("idle");
   const [squadPlanning, setSquadPlanning] = useState<SquadPlanningBundle | null>(null);
+  const [financialData, setFinancialData] = useState<FinancialStrategyData | null>(null);
+  const [financialStatus, setFinancialStatus] = useState<DashboardStatus>("idle");
   const [diagnostic, setDiagnostic] = useState<ImportResponse["diagnostic"]>(null);
+  const loadVersion = useRef(0);
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
   const loadDashboardData = useCallback(async () => {
+    const version = ++loadVersion.current;
     setDashboardStatus("loading");
     setYouthStatus("loading");
     setSquadPlanningStatus("loading");
-
-    try {
-      const [dash, youth, diag, assessment, depth, recommendations] = await Promise.all([
-        fetchClubDashboard(),
-        fetchRealYouthAcademyPlanning(),
-        fetchClubDiagnostic(),
-        fetchSquadPlanning(),
-        fetchSquadDepthAnalysis(),
-        fetchSquadPlanningRecommendations()
-      ]);
-
-      setDashboard(dash);
-      setDashboardStatus("ready");
-      setYouthAcademy(youth);
-      setYouthStatus("ready");
-      setDiagnostic(diag);
-      setSquadPlanning({ assessment, depth, recommendations });
-      setSquadPlanningStatus("ready");
-      return true;
-    } catch {
-      setDashboard(null);
-      setDashboardStatus("error");
-      setYouthAcademy(null);
-      setYouthStatus("error");
-      setSquadPlanning(null);
-      setSquadPlanningStatus("error");
-      setDiagnostic(null);
-      return false;
-    }
+    setFinancialStatus("loading");
+    const tasks = [
+      fetchPlayersWatch()
+        .then((data) => {
+          if (version === loadVersion.current) {
+            setDashboard(data.dashboard);
+            setDashboardStatus(data.dashboard ? "ready" : "error");
+            setYouthAcademy(data.youth);
+            setYouthStatus(data.youth ? "ready" : "error");
+          }
+          return Boolean(data.dashboard && data.youth);
+        })
+        .catch(() => {
+          if (version === loadVersion.current) {
+            setDashboard(null);
+            setDashboardStatus("error");
+            setYouthAcademy(null);
+            setYouthStatus("error");
+          }
+          throw new Error("Dashboard unavailable");
+        }),
+      fetchActionQueue()
+        .then((data) => {
+          if (version === loadVersion.current) {
+            setSquadPlanning(data.squad);
+            setSquadPlanningStatus(data.squad ? "ready" : "error");
+            setFinancialData(data.financial);
+            setFinancialStatus(data.financial ? "ready" : "error");
+          }
+          return Boolean(data.squad && data.financial);
+        })
+        .catch(() => {
+          if (version === loadVersion.current) {
+            setSquadPlanning(null);
+            setSquadPlanningStatus("error");
+            setFinancialData(null);
+            setFinancialStatus("error");
+          }
+          throw new Error("Squad planning unavailable");
+        }),
+      fetchClubDiagnostic()
+        .then((data) => {
+          if (version === loadVersion.current) setDiagnostic(data);
+          return true;
+        })
+        .catch(() => {
+          if (version === loadVersion.current) setDiagnostic(null);
+          throw new Error("Diagnostics unavailable");
+        })
+    ];
+    const results = await Promise.allSettled(tasks);
+    return results.every((result) => result.status === "fulfilled" && result.value);
   }, []);
 
   useEffect(() => {
@@ -108,6 +130,8 @@ export function InsightsClientView({
       setYouthStatus("idle");
       setSquadPlanning(null);
       setSquadPlanningStatus("idle");
+      setFinancialData(null);
+      setFinancialStatus("idle");
       setDiagnostic(null);
       return;
     }
@@ -115,16 +139,21 @@ export function InsightsClientView({
     if (isAuthenticated) {
       void loadDashboardData();
     }
+    return () => {
+      loadVersion.current += 1;
+    };
   }, [isAuthenticated, authLoading, loadDashboardData]);
 
-  const clubId =
-    dashboard?.club?.id ?? (dashboard?.club?.clubId ? String(dashboard.club.clubId) : (activeClub?.id ?? (activeClub?.clubId ? String(activeClub.clubId) : null)));
-
-  const financialStrategy = useFinancialStrategy({
-    clubId,
-    currency: dashboard?.club?.currency ?? activeClub?.currency ?? null,
-    squadPlanning
-  });
+  const financialStrategy = {
+    status: financialStatus,
+    viewModel: financialData
+      ? createFinancialStrategyViewModel(
+          financialData,
+          dashboard?.club?.currency ?? activeClub?.currency ?? null,
+          squadPlanning
+        )
+      : null
+  };
 
   const diagnosticAlertCount = useMemo(
     () =>

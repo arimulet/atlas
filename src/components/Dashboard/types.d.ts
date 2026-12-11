@@ -4,7 +4,7 @@ import type {
   RealYouthAcademyPlanning,
   SquadPlanningBundle
 } from "@atlas/web/app/types";
-import type { FinancialStrategyState } from "@/app/features/financialStrategy/useFinancialStrategy";
+import type { FinancialStrategyViewModel } from "@/app/features/financialStrategy/financial-strategy-view-model";
 import type { ActionQueueView } from "./action-queue-view-model";
 
 export interface DashboardProps {
@@ -16,5 +16,5 @@ export interface DashboardProps {
   squadPlanning: SquadPlanningBundle | null;
   squadPlanningStatus: DashboardStatus;
   youthStatus: DashboardStatus;
-  financialStrategy: FinancialStrategyState;
+  financialStrategy: { status: DashboardStatus; viewModel: FinancialStrategyViewModel | null };
 }

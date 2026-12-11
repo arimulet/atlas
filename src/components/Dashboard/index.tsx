@@ -40,6 +40,7 @@ export function Dashboard({
   onNavigateToView,
   onSelectPlayer,
   youthAcademy,
+  youthStatus,
   squadPlanning,
   squadPlanningStatus,
   financialStrategy
@@ -48,7 +49,7 @@ export function Dashboard({
     registerPlayerCountries(squadPlanning.assessment.depthPlayers);
   }
 
-  const watchPlayers = dashboard ? buildWatchPlayers(dashboard, youthAcademy) : [];
+  const watchPlayers = buildWatchPlayers(dashboard, youthAcademy);
   const planningViewModel = useMemo(
     () => (squadPlanning ? createSquadPlanningViewModel(squadPlanning) : null),
     [squadPlanning]
@@ -98,6 +99,7 @@ export function Dashboard({
         onSelectPlayer={onSelectPlayer}
         players={watchPlayers}
         status={dashboardStatus}
+        youthStatus={youthStatus}
       />
     </div>
   );
@@ -107,26 +109,35 @@ interface PlayersToWatchPanelProps {
   onSelectPlayer: (playerId: string) => void;
   players: WatchPlayer[];
   status: DashboardStatus;
+  youthStatus: DashboardStatus;
 }
 
-function PlayersToWatchPanel({ onSelectPlayer, players, status }: PlayersToWatchPanelProps) {
+function PlayersToWatchPanel({
+  onSelectPlayer,
+  players,
+  status,
+  youthStatus
+}: PlayersToWatchPanelProps) {
+  const isLoading = status === "loading" || youthStatus === "loading";
+  const hasError = status === "error" || youthStatus === "error";
+  const hasData = status === "ready" || youthStatus === "ready";
   return (
     <section className="atlas-dashboard-panel" aria-labelledby="players-to-watch-title">
       <PanelHeading id="players-to-watch-title" title="Players to Watch" />
-      {status === "loading" ? <PanelMessage>Loading player signals...</PanelMessage> : null}
-      {status === "error" ? (
-        <PanelMessage tone="error">Player signals are unavailable.</PanelMessage>
+      {isLoading ? <PanelMessage>Loading player signals...</PanelMessage> : null}
+      {hasError ? (
+        <PanelMessage tone="error">Some player signals are unavailable.</PanelMessage>
       ) : null}
-      {status === "idle" ? (
+      {status === "idle" && youthStatus === "idle" ? (
         <PanelMessage>Import a club snapshot to identify player signals.</PanelMessage>
       ) : null}
-      {status === "ready" && players.length === 0 ? (
+      {hasData && !isLoading && !hasError && players.length === 0 ? (
         <PanelMessage tone="success">
           <Check size={14} className="inline-block align-middle" /> No players currently require
           attention
         </PanelMessage>
       ) : null}
-      {status === "ready" && players.length > 0 ? (
+      {hasData && players.length > 0 ? (
         <div className="atlas-dashboard-watch-table" role="table" aria-label="Players to watch">
           <div className="atlas-dashboard-watch-row is-header" role="row">
             <span role="columnheader">Player</span>
@@ -196,12 +207,12 @@ function PriorityBadge({ severity }: PriorityBadgeProps) {
 }
 
 function buildWatchPlayers(
-  dashboard: NonNullable<DashboardProps["dashboard"]>,
+  dashboard: DashboardProps["dashboard"],
   youthAcademy: DashboardProps["youthAcademy"]
 ): WatchPlayer[] {
   const players = new Map<string, WatchPlayer>();
 
-  for (const player of dashboard.developmentSummary.inferred.highlightedPlayers) {
+  for (const player of dashboard?.developmentSummary.inferred.highlightedPlayers ?? []) {
     addWatchPlayer(players, {
       id: player.playerId ?? player.name.toLocaleLowerCase(),
       playerId: player.playerId,
@@ -211,7 +222,7 @@ function buildWatchPlayers(
     });
   }
 
-  for (const player of dashboard.youthPipelineSummary.inferred.highlightedPlayers) {
+  for (const player of dashboard?.youthPipelineSummary.inferred.highlightedPlayers ?? []) {
     addWatchPlayer(players, {
       id: player.playerId ?? player.name.toLocaleLowerCase(),
       playerId: player.playerId,
