@@ -99,4 +99,24 @@ describe("API client authentication", () => {
     expect(updated).toEqual({ club: { id: "updated" } });
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
+
+  it("does not let a stale in-flight request overwrite data after invalidation", async () => {
+    let resolveOld!: (response: Response) => void;
+    const oldResponse = new Promise<Response>((resolve) => {
+      resolveOld = resolve;
+    });
+    mockFetch
+      .mockReturnValueOnce(oldResponse)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ club: { id: "new" } })));
+    const oldRequest = fetchClubDashboard();
+    await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    invalidateClientApiCache();
+    const fresh = await fetchClubDashboard();
+    resolveOld(new Response(JSON.stringify({ club: { id: "old" } })));
+    await oldRequest;
+    const cached = await fetchClubDashboard();
+    expect(fresh).toEqual({ club: { id: "new" } });
+    expect(cached).toEqual(fresh);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
 });

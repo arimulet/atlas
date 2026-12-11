@@ -77,6 +77,20 @@ export class SokkerSyncPersistence {
         this.persistResources(payload, importedAt, options, session);
       const resources = useTransaction ? await withMongoTransaction(persist) : await persist();
 
+      invalidateClubDashboardCache(resources.clubId);
+      invalidateTrainingCache(resources.clubId);
+      invalidateDiagnosticsCache(resources.clubId);
+      invalidateYouthPipelineCache(resources.clubId);
+      invalidateSquadAssessmentCache(resources.clubId);
+      invalidatePlayerDevelopmentCache(resources.clubId);
+      invalidateYouthDecisionPlanningCache(resources.clubId);
+      invalidateSquadEconomyCache(resources.clubId);
+      invalidateSquadMarketPlanningCache(resources.clubId);
+      invalidateYouthAcademyCache(resources.clubId);
+      invalidateYouthPerformancesCache(resources.clubId);
+      invalidateHistoricalTrendsCache(resources.clubId);
+      invalidateHistoricalFindingsCache(resources.clubId);
+
       await this.repositories.syncRuns.complete(syncRunId);
 
       return {
@@ -299,20 +313,6 @@ export class SokkerSyncPersistence {
         );
       }
     }
-
-    invalidateClubDashboardCache(club.id);
-    invalidateTrainingCache(club.id);
-    invalidateDiagnosticsCache(club.id);
-    invalidateYouthPipelineCache(club.id);
-    invalidateSquadAssessmentCache(club.id);
-    invalidatePlayerDevelopmentCache(club.id);
-    invalidateYouthDecisionPlanningCache(club.id);
-    invalidateSquadEconomyCache(club.id);
-    invalidateSquadMarketPlanningCache(club.id);
-    invalidateYouthAcademyCache(club.id);
-    invalidateYouthPerformancesCache(club.id);
-    invalidateHistoricalTrendsCache(club.id);
-    invalidateHistoricalFindingsCache(club.id);
 
     return {
       clubId: club.id,
