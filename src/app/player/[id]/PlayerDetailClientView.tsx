@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   fetchClubDiagnostic,
-  fetchPlayerDevelopment,
-  fetchSquadPlanning,
-  fetchTrainingPageData,
+  fetchIndividualPlayerDevelopment,
+  fetchIndividualSquadPlanning,
+  fetchIndividualTrainingHistory,
   syncSokker,
-  type ActiveClubInfo
+  type ActiveClubInfo,
+  type IndividualPlayerDevelopment,
+  type IndividualSquadPlanning
 } from "@/api";
 import type {
   DashboardStatus,
@@ -60,11 +62,14 @@ export function PlayerDetailClientView({
   const currency = activeClub?.currency ?? null;
   const clubId = activeClub?.id ?? (activeClub?.clubId ? String(activeClub.clubId) : null);
   const [playerDevelopment, setPlayerDevelopment] = useState<PlayerDevelopment | null>(null);
+  const [playerRole, setPlayerRole] = useState<IndividualPlayerDevelopment["role"]>(null);
+  const [potential, setPotential] = useState<IndividualSquadPlanning["potential"]>(null);
   const [squadPlanning, setSquadPlanning] = useState<
     Pick<SquadPlanningBundle, "assessment"> | null
   >(null);
   const [trainingStatus, setTrainingStatus] = useState<DashboardStatus>("idle");
   const [isPlanningLoading, setIsPlanningLoading] = useState(false);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const [training, setTraining] = useState<TrainingPageData | null>(null);
   const [trainingDiagnostic, setTrainingDiagnostic] = useState<ImportResponse["diagnostic"]>(null);
 
@@ -78,12 +83,22 @@ export function PlayerDetailClientView({
     const isCurrentLoad = () => version === loadVersion.current;
     setTrainingStatus("loading");
     setIsPlanningLoading(true);
+    setIsHistoryLoading(true);
+    setPotential(null);
+    setTraining(null);
 
-    const playerData = Promise.all([fetchPlayerDevelopment(), fetchTrainingPageData()])
-      .then(([dev, train]) => {
+    const playerData = fetchIndividualPlayerDevelopment(id)
+      .then((result) => {
         if (!isCurrentLoad()) return;
-        setPlayerDevelopment(dev);
-        setTraining(train);
+        setPlayerDevelopment(result.development);
+        setPlayerRole(result.role);
+        setTraining((current) => ({
+          snapshotId: result.development.observed.latestSnapshotId,
+          snapshotDate: result.development.observed.latestSnapshotDate,
+          configuration: null,
+          players: result.player ? [result.player] : [],
+          history: current?.history ?? []
+        }));
         setTrainingStatus("ready");
       })
       .catch(() => {
@@ -93,15 +108,34 @@ export function PlayerDetailClientView({
         setTrainingStatus("error");
       });
 
-    const planning = fetchSquadPlanning()
-      .then((assessment) => {
-        if (isCurrentLoad()) setSquadPlanning({ assessment });
+    const planning = fetchIndividualSquadPlanning(id)
+      .then(({ assessment, potential: playerPotential }) => {
+        if (!isCurrentLoad()) return;
+        setSquadPlanning({ assessment });
+        setPotential(playerPotential);
       })
       .catch(() => {
-        if (isCurrentLoad()) setSquadPlanning(null);
+        if (isCurrentLoad()) {
+          setSquadPlanning(null);
+          setPotential(null);
+        }
       })
       .finally(() => {
         if (isCurrentLoad()) setIsPlanningLoading(false);
+      });
+
+    const history = fetchIndividualTrainingHistory(id)
+      .then((reports) => {
+        if (!isCurrentLoad()) return;
+        setTraining((current) => current
+          ? { ...current, history: reports }
+          : { snapshotId: null, snapshotDate: null, configuration: null, players: [], history: reports });
+      })
+      .catch(() => {
+        if (isCurrentLoad()) setTraining((current) => current ? { ...current, history: [] } : current);
+      })
+      .finally(() => {
+        if (isCurrentLoad()) setIsHistoryLoading(false);
       });
 
     const diagnostics = fetchClubDiagnostic()
@@ -112,8 +146,8 @@ export function PlayerDetailClientView({
         if (isCurrentLoad()) setTrainingDiagnostic(null);
       });
 
-    await Promise.all([playerData, planning, diagnostics]);
-  }, []);
+    await Promise.all([playerData, planning, history, diagnostics]);
+  }, [id]);
 
   useEffect(() => {
     // If not authenticated and client auth finished loading, reset data
@@ -122,8 +156,11 @@ export function PlayerDetailClientView({
       setTraining(null);
       setTrainingDiagnostic(null);
       setSquadPlanning(null);
+      setPlayerRole(null);
+      setPotential(null);
       setTrainingStatus("idle");
       setIsPlanningLoading(false);
+      setIsHistoryLoading(false);
       return;
     }
 
@@ -224,7 +261,10 @@ export function PlayerDetailClientView({
         onBackToSquad={handleBackToSquad}
         playerId={id}
         squadPlanning={squadPlanning}
+        playerRole={playerRole}
+        potential={potential}
         isPlanningLoading={isPlanningLoading}
+        isHistoryLoading={isHistoryLoading}
         training={training}
         trainingDiagnostic={trainingDiagnostic}
         trainingStatus={trainingStatus}

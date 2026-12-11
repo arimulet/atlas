@@ -120,6 +120,21 @@ export class MongoSnapshotRepository {
     return hydrated.reverse();
   }
 
+  async findLatestNByPlayer(clubId: ClubId, playerId: number, count: number): Promise<PersistedSnapshot[]> {
+    const numericClubId = await this.resolveNumericClubId(clubId);
+    const snapshots = await SnapshotModel.find({ clubId: numericClubId })
+      .select({ clubId: 1, schemaVersion: 1, snapshotDate: 1, importedAt: 1, gameWeek: 1, week: 1, juniors: 1, players: { $elemMatch: { playerId } } })
+      .sort({ snapshotDate: -1 })
+      .limit(count)
+      .lean();
+    const documents = (snapshots as unknown as SnapshotDocumentShape[]).map((snapshot) => ({
+      ...snapshot,
+      players: snapshot.players ?? []
+    }));
+    const hydrated = await this.hydrateSnapshots(documents);
+    return hydrated.reverse();
+  }
+
   async listByClub(clubId: ClubId): Promise<PersistedSnapshot[]> {
     const numericClubId = await this.resolveNumericClubId(clubId);
     const snapshots = await SnapshotModel.find({ clubId: numericClubId })
@@ -163,7 +178,8 @@ export class MongoSnapshotRepository {
       return [];
     }
 
-    const players = await PlayerModel.find({ clubId: snapshots[0]!.clubId })
+    const playerIds = [...new Set(snapshots.flatMap((snapshot) => snapshot.players.map((player) => player.playerId)))];
+    const players = await PlayerModel.find({ clubId: snapshots[0]!.clubId, playerId: { $in: playerIds } })
       .select({ playerId: 1, name: 1, countryId: 1, cards: 1, injury: 1 })
       .lean();
     const missingCountryIds = [
