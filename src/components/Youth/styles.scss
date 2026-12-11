@@ -141,7 +141,7 @@
   }
 
   .atlas-youth-decision-card__player {
-    align-items: baseline;
+    align-items: center;
     color: var(--atlas-text);
     display: flex;
     font-size: 0.95rem;
@@ -149,7 +149,7 @@
     margin: 0;
   }
 
-  .atlas-youth-decision-card__player > span {
+  .atlas-youth-decision-card__age {
     color: var(--atlas-text-muted);
     font-size: 0.75rem;
     font-weight: 500;
@@ -162,10 +162,10 @@
   }
 
   .atlas-youth-decision-card__decision {
-    align-items: flex-end;
-    display: grid;
-    gap: 5px;
-    justify-items: end;
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
   }
 
   .atlas-youth-decision-badge {
@@ -217,6 +217,65 @@
     text-align: right;
   }
 
+  .atlas-youth-timing-badge {
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 3px 7px;
+    color: var(--atlas-text-muted);
+
+    &.is-good-timing { color: var(--semantic-success-text); }
+    &.is-slightly-late { color: var(--semantic-warning-text); }
+    &.is-late-timing { color: var(--semantic-error-text); }
+  }
+
+  .atlas-youth-confidence-badge {
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 3px 7px;
+
+    &.is-high { color: var(--semantic-success-text); }
+    &.is-medium { color: var(--semantic-warning-text); }
+    &.is-low { color: var(--semantic-error-text); }
+    &.is-unknown { color: var(--atlas-text-muted); }
+  }
+
+  .atlas-youth-projection-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .atlas-youth-projection-badge {
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 3px 7px;
+    color: var(--atlas-text-muted);
+
+    &.is-complete { color: var(--semantic-success-text); }
+    &.is-partial { color: var(--semantic-warning-text); }
+    &.is-unavailable { color: var(--semantic-error-text); }
+  }
+
+  .atlas-youth-resource-badge {
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 3px 7px;
+
+    &.is-low { color: var(--semantic-success-text); }
+    &.is-medium { color: var(--semantic-warning-text); }
+    &.is-high { color: var(--semantic-error-text); }
+    &.is-unknown { color: var(--atlas-text-muted); }
+  }
+
   .atlas-youth-decision-card__confidence-warning {
     background: color-mix(in srgb, var(--semantic-warning-border) 15%, transparent);
     border-radius: 4px;
@@ -226,9 +285,11 @@
     padding: 7px 9px;
   }
 
-  .atlas-youth-decision-card__why,
-  .atlas-youth-decision-card__risks {
+  .atlas-youth-decision-card__signals {
     border-top: 1px solid color-mix(in srgb, var(--atlas-border) 75%, transparent);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
     margin-top: 12px;
     padding-top: 10px;
   }
@@ -462,6 +523,9 @@
   }
 
   @media (max-width: 640px) {
+    .atlas-youth-decision-card__signals {
+      grid-template-columns: 1fr;
+    }
     .atlas-youth-decision-card__header {
       flex-direction: column;
     }

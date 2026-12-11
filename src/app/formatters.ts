@@ -1,4 +1,5 @@
 import type { MoneyTotal } from "@atlas/web/app/types";
+import { getSokkerSeason, normalizeSeasonWeek } from "@atlas/domain";
 
 export type DiagnosticParameterValue = string | number | boolean | null;
 
@@ -88,6 +89,15 @@ export function capitalize(value: string | null | undefined): string {
 
 export function formatGameWeek(value: number | null | undefined, fallback = "Unknown"): string {
   return value === null || value === undefined ? fallback : `~GW ${value}`;
+}
+
+export function formatSokkerSeasonWeek(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "Unknown";
+  try {
+    return `~Season ${getSokkerSeason(value)} · Week ${normalizeSeasonWeek(value)}`;
+  } catch {
+    return "Unknown";
+  }
 }
 
 export function formatRank(value: number | null | undefined, fallback = "Unknown"): string {
