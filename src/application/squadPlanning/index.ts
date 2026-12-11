@@ -16,6 +16,7 @@ import {
 import { invalidateYouthDecisionPlanningCache } from "../youthDecisionEngine/index.js";
 import {
   assessSquad,
+  assessSquadRole,
   analyzeSquadDepth,
   generateSquadPlanningRecommendations,
   generatePlayerTrainingPath,
@@ -97,11 +98,27 @@ export interface SquadAssessmentOptions {
   club?: PersistedClub;
   snapshots?: PersistedSnapshot[];
   trainingWeeks?: PersistedPlayerTrainingWeek[];
+  playerId?: number;
 }
 
 const inFlightSquadAssessments = new Map<string, Promise<SquadAssessmentData>>();
 const squadAssessmentCache = new Map<string, { data: SquadAssessmentData; timestamp: number }>();
 const SQUAD_ASSESSMENT_CACHE_TTL_MS = 60 * 1000;
+
+export async function getPlayerPlanningRole(clubId: ClubId, playerId: number) {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) throw new Error(`Club not found: ${clubId}`);
+  const [snapshot, weeks, override, assignment] = await Promise.all([
+    snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 1).then(snapshots => snapshots[0] ?? null),
+    trainingWeekRepository.listByPlayer(club.clubId, playerId),
+    playerRepository.findDevelopmentOverride({ clubId: club.clubId, playerId }),
+    playerRepository.findSquadRole({ clubId: club.clubId, playerId })
+  ]);
+  const player = snapshot?.players.find((item) => item.playerId === playerId);
+  if (!snapshot || !player) return null;
+  const history = buildTrainingHistories(weeks).get(playerId) ?? null;
+  return assessSquadRole(buildPlayerContext(player, history, override, assignment, resolveEffectiveSnapshotGameWeek(snapshot), snapshot.snapshotDate));
+}
 
 export function invalidateSquadAssessmentCache(clubId?: ClubId): void {
   if (clubId !== undefined) {
@@ -115,7 +132,7 @@ export async function getSquadAssessment(
   clubId: ClubId,
   options?: SquadAssessmentOptions
 ): Promise<SquadAssessmentData> {
-  const cacheKey = String(clubId);
+  const cacheKey = options?.playerId === undefined ? String(clubId) : `${clubId}:${options.playerId}`;
   const now = Date.now();
   const hasCustomOptions = Boolean(options?.snapshots || options?.trainingWeeks);
 
@@ -164,10 +181,18 @@ async function computeSquadAssessment(
   const [latestSnapshot, trainingWeeks, assignments, rawOverrides, allCountries, rawTransfers] = await Promise.all([
     options?.snapshots
       ? Promise.resolve(options.snapshots.at(-1) ?? null)
-      : snapshotRepository.findLatestByClub(club.clubId),
-    options?.trainingWeeks ?? trainingWeekRepository.listByClub(club.clubId),
-    playerRepository.listSquadRoles(club.clubId),
-    playerRepository.listDevelopmentOverrides(club.clubId),
+      : options?.playerId === undefined
+        ? snapshotRepository.findLatestByClub(club.clubId)
+        : snapshotRepository.findLatestNByPlayer(club.clubId, options.playerId, 1).then(snapshots => snapshots[0] ?? null),
+    options?.trainingWeeks ?? (options?.playerId === undefined
+      ? trainingWeekRepository.listByClub(club.clubId)
+      : trainingWeekRepository.listByPlayer(club.clubId, options.playerId)),
+    options?.playerId === undefined
+      ? playerRepository.listSquadRoles(club.clubId)
+      : playerRepository.findSquadRole({ clubId: club.clubId, playerId: options.playerId }).then(role => role ? [role] : []),
+    options?.playerId === undefined
+      ? playerRepository.listDevelopmentOverrides(club.clubId)
+      : playerRepository.findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId }).then(override => override ? [override] : []),
     countryRepo.getAll(),
     findFinalMarketTransfersUpToDate(new Date())
   ]);
@@ -190,7 +215,7 @@ async function computeSquadAssessment(
     rawOverrides.map((override) => [override.playerId, override])
   );
   const effectiveGameWeek = resolveEffectiveSnapshotGameWeek(latest);
-  const contexts = latest.players.map((player) =>
+  const contexts = latest.players.filter((player) => options?.playerId === undefined || player.playerId === options.playerId).map((player) =>
     buildPlayerContext(
       player,
       histories.get(player.playerId) ?? null,

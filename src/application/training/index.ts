@@ -287,6 +287,38 @@ export async function getTrainingPageData(clubId: ClubId): Promise<TrainingPageD
   return executionPromise;
 }
 
+export async function getPlayerTrainingHistory(clubId: ClubId, playerId: number): Promise<PersistedPlayerTrainingWeek[]> {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) {
+    throw new Error(`Club not found: ${clubId}`);
+  }
+  return trainingWeekRepository.listByPlayer(club.clubId, playerId);
+}
+
+export async function getPlayerTrainingData(clubId: ClubId, playerId: number, includeTalent = true): Promise<TrainingPageData> {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) throw new Error(`Club not found: ${clubId}`);
+  const [snapshots, history, persistedPlayer] = await Promise.all([
+    snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 2),
+    trainingWeekRepository.listByPlayer(club.clubId, playerId),
+    playerRepository.findByPlayerId({ clubId: club.clubId, playerId })
+  ]);
+  const latest = snapshots.at(-1);
+  const player = latest?.players.find((item) => item.playerId === playerId);
+  const previous = snapshots.at(-2)?.players.find((item) => item.playerId === playerId);
+  const histories = includeTalent ? buildTrainingHistories(history) : [];
+  const talent = histories[0] ? estimateTalentFromTrainingHistory(histories[0]) : null;
+  const latestReport = history.at(-1);
+  const latestByPlayer = new Map(latestReport ? [[playerId, latestReport]] : []);
+  return {
+    snapshotId: latest?.id ?? null,
+    snapshotDate: latest?.snapshotDate.toISOString().slice(0, 10) ?? null,
+    configuration: club.training,
+    players: player ? [mapPlayer(player, previous?.value ?? null, latestByPlayer, talent, persistedPlayer)] : [],
+    history
+  };
+}
+
 export function buildWeeklyTrainingReportFromLoadedData(
   reports: PersistedPlayerTrainingWeek[],
   gameWeek?: number

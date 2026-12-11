@@ -29,6 +29,22 @@ const mockSnapshot: PersistedSnapshot = {
 afterEach(() => vi.restoreAllMocks());
 
 describe("saved development objectives in squad assessment", () => {
+  it("builds projections only for the requested player", async () => {
+    vi.spyOn(MongoPlayerRepository.prototype, "findDevelopmentOverride").mockResolvedValue(null);
+    vi.spyOn(MongoPlayerRepository.prototype, "findSquadRole").mockResolvedValue(null);
+    vi.spyOn(MongoCountryRepository.prototype, "getAll").mockResolvedValue([]);
+    const snapshot = {
+      ...mockSnapshot,
+      players: [...mockSnapshot.players, { ...mockSnapshot.players[0]!, playerId: 101 }]
+    };
+
+    const result = await getSquadAssessment("club", {
+      club: mockClub, snapshots: [snapshot], trainingWeeks: [], playerId: 100
+    });
+
+    expect(result.depthPlayers.map((player) => player.playerId)).toEqual([100]);
+  });
+
   it.each([
     [null, null],
     ["sportive", "sportive"],

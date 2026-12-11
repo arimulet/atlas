@@ -54,7 +54,7 @@ export class MongoTrainingWeekRepository {
   async listByPlayer(clubId: number, playerId: number): Promise<PersistedPlayerTrainingWeek[]> {
     const [weeks, snapshots] = await Promise.all([
       TrainingWeekModel.find({ clubId, playerId }).sort({ gameWeek: 1 }),
-      loadTrainingSnapshots(clubId)
+      loadTrainingSnapshots(clubId, playerId)
     ]);
     const snapshotIndex = buildTrainingSnapshotIndex(snapshots);
     return weeks.map((week) => mapTrainingWeek(week.toObject(), snapshotIndex));
@@ -104,13 +104,16 @@ function buildTrainingSnapshotIndex(snapshots: readonly TrainingSnapshot[]): Tra
   return index;
 }
 
-async function loadTrainingSnapshots(clubId: number): Promise<TrainingSnapshot[]> {
+async function loadTrainingSnapshots(clubId: number, playerId?: number): Promise<TrainingSnapshot[]> {
   const snapshots = await SnapshotModel.find({ clubId })
-    .select({ gameWeek: 1, players: 1 })
+    .select({ gameWeek: 1, players: playerId === undefined ? 1 : { $elemMatch: { playerId } } })
     .sort({ gameWeek: 1 })
     .lean();
 
-  return snapshots as unknown as TrainingSnapshot[];
+  return (snapshots as unknown as TrainingSnapshot[]).map((snapshot) => ({
+    ...snapshot,
+    players: snapshot.players ?? []
+  }));
 }
 
 function mapTrainingWeek(

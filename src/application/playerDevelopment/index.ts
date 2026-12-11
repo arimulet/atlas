@@ -55,6 +55,20 @@ const roleRelevantSkills: Record<string, SkillKey[]> = {
 const clubRepository = new MongoClubRepository();
 const snapshotRepository = new MongoSnapshotRepository();
 
+export async function getIndividualPlayerDevelopment(clubId: ClubId, playerId: number): Promise<PlayerDevelopment> {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) throw new Error(`Club not found: ${clubId}`);
+  const snapshots = await snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 2);
+  return getPlayerDevelopmentFromLoadedData(
+    clubId,
+    club,
+    snapshots.map((snapshot) => ({
+      ...snapshot,
+      players: snapshot.players.filter((player) => player.playerId === playerId)
+    }))
+  );
+}
+
 export const getPlayerDevelopmentFromLoadedData = (
   clubId: ClubId,
   club: PersistedClub,

@@ -23,6 +23,15 @@ const inFlightDiagnostics = new Map<string, Promise<BasicDiagnostic | null>>();
 const diagnosticsCache = new Map<string, { data: BasicDiagnostic | null; timestamp: number }>();
 const DIAGNOSTICS_CACHE_TTL_MS = 60_000;
 
+export async function getIndividualTrainingDiagnostic(clubId: ClubId, playerId: number): Promise<BasicDiagnostic | null> {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) throw new Error(`Club not found: ${clubId}`);
+  const snapshot = (await snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 1))[0];
+  if (!snapshot?.players.length) return null;
+  const diagnostic = createSnapshotDiagnostic(snapshot, club.currency);
+  return { ...diagnostic, findings: diagnostic.findings.filter((finding) => finding.category === "training-potential") };
+}
+
 export function invalidateDiagnosticsCache(clubId?: ClubId): void {
   if (clubId) {
     diagnosticsCache.delete(String(clubId));

@@ -122,5 +122,13 @@ describe("PlayerDetail - Skills section format", () => {
     expect(loadingHtml).not.toContain("No development target defined.");
     expect(loadingHtml).toContain('class="atlas-player-detail__skill-level">[8]</span>');
     expect(html).not.toContain("Loading development plan...");
+
+    const individualLoadingHtml = renderToStaticMarkup(
+      <PlayerDetail {...props} playerRole={{ role: "core", lifecycle: "prime" }} potential={null} isPlanningLoading isHistoryLoading />
+    );
+
+    expect(individualLoadingHtml).toContain("Core");
+    expect(individualLoadingHtml).toContain("Loading projection...");
+    expect(individualLoadingHtml).toContain("Loading training history...");
   });
 });
