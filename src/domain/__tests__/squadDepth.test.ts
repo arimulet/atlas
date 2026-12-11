@@ -431,7 +431,7 @@ describe("squad depth analysis", () => {
     expect(assessment.mediumTerm.strongOptions).toBe(1);
   });
 
-  it("reduces confidence as the horizon gets longer", () => {
+  it("preserves reliable depth evidence across horizons", () => {
     const assessment = analyze([
       player({
         playerId: 1,
@@ -441,7 +441,19 @@ describe("squad depth analysis", () => {
       })
     ]);
 
-    expect(assessment.confidence).toBe("low");
+    expect(assessment.confidence).toBe("high");
+  });
+
+  it.each(["medium", "low"] as const)("preserves %s depth evidence", (confidence) => {
+    const assessment = analyze([
+      player({ playerId: 1, role: "core", confidence, currentContributionScore: 0.85 })
+    ]);
+
+    expect(assessment.confidence).toBe(confidence);
+  });
+
+  it("keeps empty depth evidence low", () => {
+    expect(analyze([]).confidence).toBe("low");
   });
 
   it("keeps goalkeeper depth separate from field profiles", () => {
