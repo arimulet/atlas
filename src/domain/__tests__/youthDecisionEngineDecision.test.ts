@@ -470,8 +470,11 @@ describe("Youth Decision Recommendations", () => {
 
     expect(uncertain.sportingConfidence).toBe("high");
     expect(uncertain.economicConfidence).toBe("low");
+    expect(uncertain.risks).not.toContainEqual({ type: "market_value_uncertain" });
+    expect(uncertain.risks).toContainEqual({ type: "low_market_evidence" });
     expect(missing.sportingConfidence).toBe("high");
     expect(missing.economicConfidence).toBe("low");
+    expect(missing.risks).toContainEqual({ type: "market_value_uncertain" });
     expect(supportedMarket.sportingConfidence).toBe("high");
     expect(supportedMarket.economicConfidence).toBe("medium");
   });

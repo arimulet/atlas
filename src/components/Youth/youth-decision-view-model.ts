@@ -289,8 +289,8 @@ export function mapYouthDecisionRisk(risk: YouthDecisionRisk): YouthDecisionMess
       description: "The recommendation may change as training evidence accumulates."
     },
     market_value_uncertain: {
-      title: "Market value uncertain",
-      description: "The economic estimate is based on limited evidence."
+      title: "Market value unavailable",
+      description: "ATLAS could not determine a current market value."
     },
     advanced_slot_unlikely: {
       title: "Advanced slot may be unavailable",
