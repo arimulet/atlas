@@ -25,6 +25,7 @@ export function PlayerDetail({
   trainingDiagnostic,
   trainingStatus,
   squadPlanning,
+  isPlanningLoading = false,
   currency,
   onBackToSquad,
   onTargetUpdated
@@ -64,6 +65,7 @@ export function PlayerDetail({
     <PlayerDetailContent
       clubId={clubId ?? null}
       player={viewModel}
+      isPlanningLoading={isPlanningLoading}
       training={training}
       onBack={onBack}
       onTargetUpdated={onTargetUpdated}
@@ -72,6 +74,7 @@ export function PlayerDetail({
 }
 
 interface PlayerDetailContentProps {
+  isPlanningLoading: boolean;
   clubId: string | null;
   player: PlayerDetailViewModel;
   training: PlayerDetailProps["training"];
@@ -80,6 +83,7 @@ interface PlayerDetailContentProps {
 }
 
 function PlayerDetailContent({
+  isPlanningLoading,
   clubId,
   player: viewModel,
   training,
@@ -101,6 +105,7 @@ function PlayerDetailContent({
       </div>
       <DevelopmentPlanBoundary key={viewModel.player.id}>
         <DevelopmentPlanSection
+          isPlanningLoading={isPlanningLoading}
           clubId={clubId}
           player={viewModel}
           training={training}
@@ -114,6 +119,7 @@ function PlayerDetailContent({
 }
 
 interface DevelopmentPlanSectionProps {
+  isPlanningLoading: boolean;
   clubId: string | null;
   player: PlayerDetailViewModel;
   training: PlayerDetailProps["training"];
@@ -121,7 +127,7 @@ interface DevelopmentPlanSectionProps {
   onTargetUpdated?: PlayerDetailProps["onTargetUpdated"];
 }
 
-function DevelopmentPlanSection({ clubId, player, training, marketValue, onTargetUpdated }: DevelopmentPlanSectionProps) {
+function DevelopmentPlanSection({ clubId, player, training, marketValue, onTargetUpdated, isPlanningLoading }: DevelopmentPlanSectionProps) {
   const developmentPlan = usePlayerDevelopmentPlan({ clubId, player, training, onTargetUpdated });
   const currentSkills = Object.fromEntries(
     player.skills
@@ -134,7 +140,7 @@ function DevelopmentPlanSection({ clubId, player, training, marketValue, onTarge
       plan={developmentPlan.plan}
       marketValue={marketValue}
       currentSkills={currentSkills}
-      isLoading={developmentPlan.isLoading}
+      isLoading={isPlanningLoading || developmentPlan.isLoading}
       isSaving={developmentPlan.isSaving}
       error={developmentPlan.error}
       onUpdateTarget={developmentPlan.updateTarget}

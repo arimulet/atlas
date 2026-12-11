@@ -158,7 +158,7 @@ export interface CreatePlayerDetailViewModelInput {
   development: PlayerDevelopment | null;
   trainingDiagnostic: TrainingDiagnostic | null;
   trainingStatus: DashboardStatus;
-  squadPlanning?: SquadPlanningBundle | null;
+  squadPlanning?: Pick<SquadPlanningBundle, "assessment"> | null;
   currency?: string | null;
 }
 

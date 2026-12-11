@@ -113,5 +113,14 @@ describe("PlayerDetail - Skills section format", () => {
     // Pace was 6 (adequate) with no change -> rendered as adequate [6]
     expect(html).toContain('<span class="atlas-player-detail__skill-name">adequate</span>');
     expect(html).toContain('<span class="atlas-player-detail__skill-level">[6]</span>');
+
+    const loadingHtml = renderToStaticMarkup(
+      <PlayerDetail {...props} isPlanningLoading />
+    );
+
+    expect(loadingHtml).toContain('role="status">Loading development plan...');
+    expect(loadingHtml).not.toContain("No development target defined.");
+    expect(loadingHtml).toContain('class="atlas-player-detail__skill-level">[8]</span>');
+    expect(html).not.toContain("Loading development plan...");
   });
 });
