@@ -325,6 +325,15 @@ export async function fetchAcquisitionSimulation(
   return body;
 }
 
+export async function fetchSquadPlayers(): Promise<{
+  training: TrainingPageData;
+  development: PlayerDevelopment & { trainingRecommendations: WeeklyTrainingIntelligence["recommendations"] | null };
+}> {
+  const response = await fetchAuthenticated("/api/players");
+  if (!response.ok) throw new Error("Players API returned an unexpected response.");
+  return response.json();
+}
+
 export async function fetchTrainingPageData(_clubId?: string): Promise<TrainingPageData> {
   const response = await fetchAuthenticated("/api/club/training");
   const body = (await response.json()) as TrainingPageData;

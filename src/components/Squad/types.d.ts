@@ -22,7 +22,7 @@ export interface SquadProps {
   trainingDiagnostic: TrainingDiagnostic | null;
   trainingStatus: DashboardStatus;
   currency: string | null;
-  weeklyTrainingIntelligence?: WeeklyTrainingIntelligence | null;
+  weeklyTrainingIntelligence?: Pick<WeeklyTrainingIntelligence, "recommendations"> | null;
 }
 
 export interface SquadTableProps {
