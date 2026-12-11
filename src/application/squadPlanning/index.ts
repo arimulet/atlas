@@ -50,6 +50,8 @@ import {
 } from "@atlas/domain";
 import { createTrainingWeek, type PlayerSkills, type PlayerSkillsChange } from "@atlas/domain";
 import type { ClubId } from "../types.js";
+import { invalidateFinancialAssessmentCache } from "../financialStrategy/cache-version.js";
+import { measureActionQueue, measureActionQueueSync, recordActionQueueCache, recordActionQueueCount } from "../action-queue-timing.js";
 import type { SquadAssessmentData } from "./types.js";
 
 export type {
@@ -124,6 +126,7 @@ export async function getPlayerPlanningRole(clubId: ClubId, playerId: number) {
 }
 
 export function invalidateSquadAssessmentCache(clubId?: ClubId): void {
+  invalidateFinancialAssessmentCache(clubId);
   if (clubId !== undefined) {
     squadAssessmentCache.delete(String(clubId));
   }
@@ -148,28 +151,30 @@ export async function getSquadAssessment(
   if (!hasCustomOptions) {
     const cached = squadAssessmentCache.get(cacheKey);
     if (cached && now - cached.timestamp < SQUAD_ASSESSMENT_CACHE_TTL_MS) {
+      recordActionQueueCache("squad", "hit");
       return cached.data;
     }
 
     const inFlight = inFlightSquadAssessments.get(cacheKey);
     if (inFlight) {
+      recordActionQueueCache("squad", "inflight");
       return inFlight;
     }
   }
 
-  const computePromise = (async () => {
-    try {
-      const result = await computeSquadAssessment(clubId, options);
-      if (!hasCustomOptions) {
+  recordActionQueueCache("squad", "miss");
+  const computePromise = measureActionQueue("squad_compute", () => computeSquadAssessment(clubId, options))
+    .then((result) => {
+      if (!hasCustomOptions && inFlightSquadAssessments.get(cacheKey) === computePromise) {
         squadAssessmentCache.set(cacheKey, { data: result, timestamp: Date.now() });
       }
       return result;
-    } finally {
-      if (!hasCustomOptions) {
+    })
+    .finally(() => {
+      if (!hasCustomOptions && inFlightSquadAssessments.get(cacheKey) === computePromise) {
         inFlightSquadAssessments.delete(cacheKey);
       }
-    }
-  })();
+    });
 
   if (!hasCustomOptions) {
     inFlightSquadAssessments.set(cacheKey, computePromise);
@@ -182,7 +187,7 @@ async function computeSquadAssessment(
   clubId: ClubId,
   options?: SquadAssessmentOptions
 ): Promise<SquadAssessmentData> {
-  const club = options?.club ?? (await clubRepository.findById(clubId.toString()));
+  const club = options?.club ?? (await measureActionQueue("squad_club", () => clubRepository.findById(clubId.toString())));
   if (!club) throw new Error(`Club not found: ${clubId}`);
 
   const countryRepo = new MongoCountryRepository();
@@ -191,10 +196,10 @@ async function computeSquadAssessment(
     options?.snapshots
       ? Promise.resolve(options.snapshots.at(-1) ?? null)
       : options?.playerId === undefined
-        ? snapshotRepository.findLatestByClub(club.clubId)
+        ? measureActionQueue("squad_snapshot", () => snapshotRepository.findLatestByClub(club.clubId))
         : snapshotRepository.findLatestNByPlayer(club.clubId, options.playerId, 1).then(snapshots => snapshots[0] ?? null),
     options?.trainingWeeks ?? (options?.playerId === undefined
-      ? trainingWeekRepository.listByClub(club.clubId)
+      ? measureActionQueue("training_weeks", () => trainingWeekRepository.listByClub(club.clubId))
       : trainingWeekRepository.listByPlayer(club.clubId, options.playerId)),
     options?.playerId === undefined
       ? playerRepository.listSquadRoles(club.clubId)
@@ -203,9 +208,12 @@ async function computeSquadAssessment(
       ? playerRepository.listDevelopmentOverrides(club.clubId)
       : playerRepository.findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId }).then(override => override ? [override] : []),
     countryRepo.getAll(),
-    findFinalMarketTransfersUpToDate(new Date())
+    measureActionQueue("market_transfers", () => findFinalMarketTransfersUpToDate(new Date()))
   ]);
+  recordActionQueueCount("trainingWeeks", trainingWeeks.length);
+  recordActionQueueCount("transfers", rawTransfers.length);
   const latest = latestSnapshot;
+  recordActionQueueCount("players", latest?.players.length ?? 0);
   if (!latest) {
     return {
       players: [],
@@ -247,12 +255,12 @@ async function computeSquadAssessment(
   const marketContexts = marketPlayerMaxAge === undefined
     ? contexts
     : contexts.filter((context) => context.age !== null && context.age <= marketPlayerMaxAge);
-  const marketValues = createMarketValues(
+  const marketValues = measureActionQueueSync("market_values", () => createMarketValues(
     marketContexts,
     mappedTransfers,
     effectiveGameWeek,
     options?.includeMarketComparisons !== false
-  );
+  ));
   const depthPlayers: SquadDepthPlayer[] = assessment.players.map((playerAssessment) => {
     const context = contextByPlayer.get(playerAssessment.playerId);
     const marketValue = marketValues.get(playerAssessment.playerId);
@@ -318,6 +326,24 @@ export async function getSquadDepthAnalysis(clubId: ClubId): Promise<SquadDepthA
   return analyzeSquadDepth(assessment.depthPlayers, {
     currentGameWeek: assessment.currentGameWeek
   });
+}
+
+export interface SquadPlanningBundleData {
+  assessment: SquadAssessmentData;
+  depth: SquadDepthAnalysis;
+  recommendations: SquadPlanningRecommendations;
+}
+
+export async function getSquadPlanningBundle(clubId: ClubId): Promise<SquadPlanningBundleData> {
+  const assessment = await getSquadAssessment(clubId);
+  const depth = measureActionQueueSync("squad_depth", () => analyzeSquadDepth(assessment.depthPlayers, {
+    currentGameWeek: assessment.currentGameWeek
+  }));
+  const recommendations = measureActionQueueSync("squad_recommendations", () => generateSquadPlanningRecommendations({
+    depthAnalysis: depth,
+    players: assessment.depthPlayers
+  }));
+  return { assessment, depth, recommendations };
 }
 
 export async function getSquadPlanningRecommendations(

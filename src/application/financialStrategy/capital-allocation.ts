@@ -24,7 +24,7 @@ import {
   MongoCountryRepository
 } from "@atlas/database";
 import { getClubFinancialAssessment } from "./index.js";
-import { getSquadAssessment } from "../squadPlanning/index.js";
+import { getSquadAssessment, type SquadPlanningBundleData } from "../squadPlanning/index.js";
 import { getTrainingPageData } from "../training/index.js";
 import type { SquadAssessmentData } from "../squadPlanning/types.js";
 import type { ClubId } from "../types.js";
@@ -159,16 +159,18 @@ function mapPersistedToTransferRecord(
 }
 
 export async function getCapitalAllocationContext(
-  clubId: ClubId
+  clubId: ClubId,
+  planning?: Promise<SquadPlanningBundleData>
 ): Promise<CapitalAllocationContext> {
-  const [financialAssessment, squadAssessment] = await Promise.all([
+  const [financialAssessment, squadAssessment, bundle] = await Promise.all([
     getClubFinancialAssessment(clubId),
-    getSquadAssessment(clubId)
+    planning ? planning.then((result) => result.assessment) : getSquadAssessment(clubId),
+    planning ?? Promise.resolve(null)
   ]);
-  const depthAnalysis = analyzeSquadDepth(squadAssessment.depthPlayers, {
+  const depthAnalysis = bundle?.depth ?? analyzeSquadDepth(squadAssessment.depthPlayers, {
     currentGameWeek: squadAssessment.currentGameWeek
   });
-  const squadPlanning = generateSquadPlanningRecommendations({
+  const squadPlanning = bundle?.recommendations ?? generateSquadPlanningRecommendations({
     depthAnalysis,
     players: squadAssessment.depthPlayers
   });

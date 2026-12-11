@@ -15,12 +15,7 @@ interface SquadPlanningSectionsProps {
 }
 
 export function SquadPlanningSections({ onSelectPlayer, viewModel }: SquadPlanningSectionsProps) {
-  return (
-    <>
-      <SquadPlanningSummary viewModel={viewModel} />
-      <SquadProfileDepthTable profiles={viewModel.profiles} onSelectPlayer={onSelectPlayer} />
-    </>
-  );
+  return <SquadProfileDepthTable viewModel={viewModel} onSelectPlayer={onSelectPlayer} />;
 }
 
 interface SquadPlanningSummaryProps {
@@ -31,13 +26,10 @@ function SquadPlanningSummary({ viewModel }: SquadPlanningSummaryProps) {
   const { profileCounts, roleCounts } = viewModel.summary;
 
   return (
-    <section
-      className="atlas-squad-planning-summary"
-      aria-labelledby="squad-planning-summary-title"
-    >
+    <div className="atlas-squad-planning-summary">
       <div>
         <span className="atlas-squad-planning-summary__eyebrow">Squad Planning</span>
-        <h2 id="squad-planning-summary-title">{viewModel.summary.playerCount} Players</h2>
+        <strong>{viewModel.summary.playerCount} Players</strong>
       </div>
       <div className="atlas-squad-planning-summary__roles" aria-label="Squad roles">
         {(["core", "developing", "prospect", "rotation", "depth", "transition"] as const).map(
@@ -58,16 +50,16 @@ function SquadPlanningSummary({ viewModel }: SquadPlanningSummaryProps) {
         <span>{viewModel.summary.successionRisks} Succession risks</span>
         <span>{viewModel.summary.externalNeeds} External needs</span>
       </div>
-    </section>
+    </div>
   );
 }
 
 interface SquadProfileDepthTableProps {
-  profiles: readonly SquadProfileViewModel[];
+  viewModel: SquadPlanningViewModel;
   onSelectPlayer: (playerId: string) => void;
 }
 
-function SquadProfileDepthTable({ profiles, onSelectPlayer }: SquadProfileDepthTableProps) {
+function SquadProfileDepthTable({ viewModel, onSelectPlayer }: SquadProfileDepthTableProps) {
   const [expandedProfile, setExpandedProfile] = useState<string | null>(null);
   return (
     <section
@@ -80,6 +72,7 @@ function SquadProfileDepthTable({ profiles, onSelectPlayer }: SquadProfileDepthT
         </h2>
         <span className="atlas-squad-planning-legend">Current · Next season · Medium term</span>
       </div>
+      <SquadPlanningSummary viewModel={viewModel} />
       <div className="atlas-squad-profile-table-wrap">
         <table className="atlas-squad-profile-table">
           <thead>
@@ -93,7 +86,7 @@ function SquadProfileDepthTable({ profiles, onSelectPlayer }: SquadProfileDepthT
             </tr>
           </thead>
           <tbody>
-            {profiles.map((profile) => (
+            {viewModel.profiles.map((profile) => (
               <ProfileDepthRow
                 isDetailsOpen={expandedProfile === profile.profile}
                 key={profile.profile}
@@ -222,7 +215,11 @@ function SquadProfileDetail({ onSelectPlayer, profile }: SquadProfileDetailProps
               <ul>
                 {players.map((player) => (
                   <li key={player.playerId}>
-                    <PlayerLink countryName={player.countryName} playerId={player.playerId} onSelectPlayer={onSelectPlayer}>
+                    <PlayerLink
+                      countryName={player.countryName}
+                      playerId={player.playerId}
+                      onSelectPlayer={onSelectPlayer}
+                    >
                       {player.name}
                     </PlayerLink>
                     <span>
@@ -327,7 +324,11 @@ function SquadSuccession({ profile, onSelectPlayer }: SquadSuccessionProps) {
       ) : (
         profile.successorCandidates.map((candidate) => (
           <span key={candidate.playerId}>
-            <PlayerLink countryName={candidate.countryName} playerId={candidate.playerId} onSelectPlayer={onSelectPlayer}>
+            <PlayerLink
+              countryName={candidate.countryName}
+              playerId={candidate.playerId}
+              onSelectPlayer={onSelectPlayer}
+            >
               {candidate.playerName}
             </PlayerLink>
             <span>
@@ -363,4 +364,3 @@ export function roleOptions(): readonly SquadRole[] {
 export function roleOptionLabel(role: SquadRole): string {
   return roleLabel(role);
 }
-
