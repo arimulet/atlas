@@ -652,14 +652,11 @@ function calculateDepthConfidence(
   nextSeason: HorizonEvaluation
 ): Confidence {
   const currentConfidence = aggregateConfidence(current.players.map((player) => player.player));
-  const nextConfidence = reduceConfidence(
-    aggregateConfidence(nextSeason.players.map((player) => player.player)),
-    1
-  );
-  const mediumConfidence = reduceConfidence(nextConfidence, 1);
-  if (currentConfidence === "low") return "low";
-  if (mediumConfidence === "high") return "high";
-  if (nextConfidence === "low" || mediumConfidence === "low") return "low";
+  const nextConfidence = aggregateConfidence(nextSeason.players.map((player) => player.player));
+  // Depth confidence describes the supporting player evidence. Horizon uncertainty
+  // is evaluated separately by development projections and succession readiness.
+  if (currentConfidence === "low" || nextConfidence === "low") return "low";
+  if (currentConfidence === "high" && nextConfidence === "high") return "high";
   return "medium";
 }
 

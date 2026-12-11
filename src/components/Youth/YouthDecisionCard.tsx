@@ -26,21 +26,19 @@ export function YouthDecisionCard({ model, onSelectPlayer }: YouthDecisionCardPr
       <header className="atlas-youth-decision-card__header">
         <div>
           <h3 className="atlas-youth-decision-card__player">
+            <PositionBadge position={model.profileLabel} size="md" />
             <PlayerLink countryName={model.countryName} playerId={model.playerId} onSelectPlayer={onSelectPlayer}>
               {model.playerName}
             </PlayerLink>
-            <span>{model.age === null ? "Age unknown" : `· ${model.age}`}</span>
+            <span className="atlas-youth-decision-card__age">{model.age === null ? "Age unknown" : `· ${model.age}`}</span>
           </h3>
-          <div className="atlas-youth-decision-card__profile">
-            <PositionBadge position={model.profileLabel} size="md" />
-          </div>
         </div>
         <div className="atlas-youth-decision-card__decision" aria-label="ATLAS recommendation">
-          <span className={`atlas-youth-decision-badge is-${model.decision}`}>
-            {model.decisionLabel}
-          </span>
           <span className="atlas-youth-decision-card__meta">
             {model.priorityLabel} · Sporting: {model.sportingConfidenceLabel}
+          </span>
+          <span className={`atlas-youth-decision-badge is-${model.decision}`}>
+            {model.decisionLabel}
           </span>
         </div>
       </header>
@@ -58,20 +56,21 @@ export function YouthDecisionCard({ model, onSelectPlayer }: YouthDecisionCardPr
         </p>
       ) : null}
 
-      <div className="atlas-youth-decision-card__why">
-        <h4>Why</h4>
-        <MessageList
-          messages={model.primaryReasons.slice(0, 4)}
-          emptyMessage="No decisive signals recorded."
-        />
-      </div>
-
-      {model.risks.length > 0 ? (
-        <div className="atlas-youth-decision-card__risks">
-          <h4>Risks</h4>
-          <MessageList messages={model.risks.slice(0, 3)} />
+      <div className="atlas-youth-decision-card__signals">
+        <div className="atlas-youth-decision-card__why">
+          <h4>Why</h4>
+          <MessageList
+            messages={model.primaryReasons.slice(0, 4)}
+            emptyMessage="No decisive signals recorded."
+          />
         </div>
-      ) : null}
+        {model.risks.length > 0 ? (
+          <div className="atlas-youth-decision-card__risks">
+            <h4>Risks</h4>
+            <MessageList messages={model.risks.slice(0, 3)} />
+          </div>
+        ) : null}
+      </div>
 
       <details className="atlas-youth-decision-card__details">
         <summary>Assessment details</summary>
