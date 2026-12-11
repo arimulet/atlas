@@ -6,9 +6,12 @@ import type {
   RealYouthAcademyPlanning,
   SquadPlanningData,
   TrainingPageData,
+  TrainingReport,
   WeeklyTrainingIntelligence,
   YouthPipelinePlanning
 } from "@/app/types";
+import type { PlayerDetailViewModel } from "@/app/view-models/player-detail-view-model";
+import type { PlayerLifecycleStage } from "@atlas/domain";
 import type { YouthDecisionPlanning } from "@atlas/application";
 import type {
   CapitalAllocationPlan,
@@ -35,6 +38,35 @@ export interface ActiveClubInfo {
   gameWeek: number | null;
   week: number | null;
   arena?: StadiumData | null;
+}
+
+export interface IndividualPlayerDevelopment {
+  development: PlayerDevelopment;
+  player: TrainingPageData["players"][number] | null;
+  role: { role: SquadRole; lifecycle: PlayerLifecycleStage } | null;
+}
+
+export interface IndividualSquadPlanning {
+  assessment: SquadPlanningData;
+  potential: Pick<PlayerDetailViewModel, "projection" | "talent" | "training"> | null;
+}
+
+export async function fetchIndividualPlayerDevelopment(playerId: string): Promise<IndividualPlayerDevelopment> {
+  const response = await fetchAuthenticated(`/api/players/${encodeURIComponent(playerId)}/development`);
+  if (!response.ok) throw new Error("Player development could not be loaded.");
+  return response.json() as Promise<IndividualPlayerDevelopment>;
+}
+
+export async function fetchIndividualTrainingHistory(playerId: string): Promise<TrainingReport[]> {
+  const response = await fetchAuthenticated(`/api/players/${encodeURIComponent(playerId)}/training`);
+  if (!response.ok) throw new Error("Training history could not be loaded.");
+  return response.json() as Promise<TrainingReport[]>;
+}
+
+export async function fetchIndividualSquadPlanning(playerId: string): Promise<IndividualSquadPlanning> {
+  const response = await fetchAuthenticated(`/api/players/${encodeURIComponent(playerId)}/squad-planning`);
+  if (!response.ok) throw new Error("Player planning could not be loaded.");
+  return response.json() as Promise<IndividualSquadPlanning>;
 }
 
 export interface FinancialStrategyData {

@@ -25,6 +25,10 @@ export function PlayerDetail({
   trainingDiagnostic,
   trainingStatus,
   squadPlanning,
+  isPlanningLoading = false,
+  isHistoryLoading = false,
+  playerRole,
+  potential,
   currency,
   onBackToSquad,
   onTargetUpdated
@@ -36,8 +40,14 @@ export function PlayerDetail({
     trainingDiagnostic,
     trainingStatus,
     squadPlanning,
-    currency
+    currency,
+    useTrainingHistoryForProjection: potential === undefined
   });
+
+  if (viewModel && playerRole !== undefined) {
+    viewModel.planningRole = playerRole?.role ?? null;
+    viewModel.lifecycle = playerRole?.lifecycle ?? null;
+  }
 
   if (!viewModel) {
     const isLoading = trainingStatus === "loading";
@@ -64,6 +74,9 @@ export function PlayerDetail({
     <PlayerDetailContent
       clubId={clubId ?? null}
       player={viewModel}
+      isPlanningLoading={isPlanningLoading}
+      isHistoryLoading={isHistoryLoading}
+      potential={potential}
       training={training}
       onBack={onBack}
       onTargetUpdated={onTargetUpdated}
@@ -72,6 +85,9 @@ export function PlayerDetail({
 }
 
 interface PlayerDetailContentProps {
+  potential?: PlayerDetailProps["potential"];
+  isHistoryLoading: boolean;
+  isPlanningLoading: boolean;
   clubId: string | null;
   player: PlayerDetailViewModel;
   training: PlayerDetailProps["training"];
@@ -80,6 +96,9 @@ interface PlayerDetailContentProps {
 }
 
 function PlayerDetailContent({
+  isPlanningLoading,
+  isHistoryLoading,
+  potential,
   clubId,
   player: viewModel,
   training,
@@ -93,14 +112,24 @@ function PlayerDetailContent({
       <PlayerPersonalInfoPanel player={viewModel.player} training={viewModel.training} planningRole={viewModel.planningRole} lifecycle={viewModel.lifecycle} />
       <div className="atlas-player-detail__summary-grid">
         <SkillsPanel skills={viewModel.skills} />
-        <ProjectionPanel
-          projection={viewModel.projection}
-          talent={viewModel.talent}
-          training={viewModel.training}
-        />
+        {potential === null ? (
+          <section className="atlas-player-detail-panel" aria-labelledby="player-detail-projection-title">
+            <h2 className="atlas-player-detail-panel__title" id="player-detail-projection-title">Potential Projection</h2>
+            <p className="atlas-player-detail__message" role="status">
+              {isPlanningLoading ? "Loading projection..." : "Projection unavailable."}
+            </p>
+          </section>
+        ) : (
+          <ProjectionPanel
+            projection={potential?.projection ?? viewModel.projection}
+            talent={potential?.talent ?? viewModel.talent}
+            training={potential?.training ?? viewModel.training}
+          />
+        )}
       </div>
       <DevelopmentPlanBoundary key={viewModel.player.id}>
         <DevelopmentPlanSection
+          isPlanningLoading={isPlanningLoading}
           clubId={clubId}
           player={viewModel}
           training={training}
@@ -108,12 +137,13 @@ function PlayerDetailContent({
           onTargetUpdated={onTargetUpdated}
         />
       </DevelopmentPlanBoundary>
-      <TrainingHistoryPanel rows={viewModel.trainingHistory} />
+      <TrainingHistoryPanel rows={viewModel.trainingHistory} isLoading={isHistoryLoading} />
     </div>
   );
 }
 
 interface DevelopmentPlanSectionProps {
+  isPlanningLoading: boolean;
   clubId: string | null;
   player: PlayerDetailViewModel;
   training: PlayerDetailProps["training"];
@@ -121,7 +151,7 @@ interface DevelopmentPlanSectionProps {
   onTargetUpdated?: PlayerDetailProps["onTargetUpdated"];
 }
 
-function DevelopmentPlanSection({ clubId, player, training, marketValue, onTargetUpdated }: DevelopmentPlanSectionProps) {
+function DevelopmentPlanSection({ clubId, player, training, marketValue, onTargetUpdated, isPlanningLoading }: DevelopmentPlanSectionProps) {
   const developmentPlan = usePlayerDevelopmentPlan({ clubId, player, training, onTargetUpdated });
   const currentSkills = Object.fromEntries(
     player.skills
@@ -134,7 +164,7 @@ function DevelopmentPlanSection({ clubId, player, training, marketValue, onTarge
       plan={developmentPlan.plan}
       marketValue={marketValue}
       currentSkills={currentSkills}
-      isLoading={developmentPlan.isLoading}
+      isLoading={isPlanningLoading || developmentPlan.isLoading}
       isSaving={developmentPlan.isSaving}
       error={developmentPlan.error}
       onUpdateTarget={developmentPlan.updateTarget}
@@ -286,14 +316,17 @@ function formatSkillChangeDelta(change: { direction: "up" | "down"; levelDelta: 
 
 interface TrainingHistoryPanelProps {
   rows: PlayerDetailViewModel["trainingHistory"];
+  isLoading: boolean;
 }
 
-function TrainingHistoryPanel({ rows }: TrainingHistoryPanelProps) {
+function TrainingHistoryPanel({ rows, isLoading }: TrainingHistoryPanelProps) {
   const skills = rows[0]?.skills ?? [];
   return (
     <section className="atlas-player-detail-panel" aria-labelledby="player-detail-history-title">
       <PanelTitle id="player-detail-history-title" title="Training History" />
-      {rows.length === 0 ? (
+      {isLoading ? (
+        <p className="atlas-player-detail__message" role="status">Loading training history...</p>
+      ) : rows.length === 0 ? (
         <p className="atlas-player-detail__message">No training history available.</p>
       ) : (
         <div className="atlas-player-detail__table-wrap">

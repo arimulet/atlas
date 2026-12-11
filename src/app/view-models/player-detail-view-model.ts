@@ -158,8 +158,9 @@ export interface CreatePlayerDetailViewModelInput {
   development: PlayerDevelopment | null;
   trainingDiagnostic: TrainingDiagnostic | null;
   trainingStatus: DashboardStatus;
-  squadPlanning?: SquadPlanningBundle | null;
+  squadPlanning?: Pick<SquadPlanningBundle, "assessment"> | null;
   currency?: string | null;
+  useTrainingHistoryForProjection?: boolean;
 }
 
 export function createPlayerDetailViewModel(
@@ -182,7 +183,9 @@ export function createPlayerDetailViewModel(
   const observedPlayer = input.development?.observed.players.find((candidate) =>
     identifiersMatch(candidate.snapshotPlayerId, player.id)
   );
-  const lastProcessedReport = latestProcessedPlayerReport(input.training, player);
+  const lastProcessedReport = input.useTrainingHistoryForProjection === false
+    ? (player.latestReport && isProcessedTrainingReport(player.latestReport) ? player.latestReport : null)
+    : latestProcessedPlayerReport(input.training, player);
   const trainedSkill = trainedSkillForPosition(
     input.training?.configuration ?? null,
     player.training.position
@@ -199,7 +202,7 @@ export function createPlayerDetailViewModel(
       ? null
       : (observedPlayer?.skills[trainedSkillDefinition.key] ?? null);
   const talentEstimate = player.talentEstimate ?? null;
-  const trainingProjection = createTrainingProjection({
+  const trainingProjection = input.useTrainingHistoryForProjection === false ? null : createTrainingProjection({
     currentSkillLevel,
     history: (input.training?.history ?? []).filter((report) =>
       identifiersMatch(report.playerId, player.playerId)

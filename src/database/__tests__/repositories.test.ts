@@ -92,6 +92,23 @@ describe("Mongo repositories", () => {
     });
   });
 
+  it("loads only the requested player from the latest snapshots", async () => {
+    const club = await clubs.save({
+      clubId: 1, country: 1, name: "Club", currency: "ARS",
+      training: { GK: 2, DEF: 6, MID: 4, ATT: 7 }
+    });
+    await players.resolveHistoricalIdentity({ playerId: 1001, clubId: 1, name: "Player One" });
+    const input = buildSnapshotInput({ clubId: club.clubId, playerId: 1001 });
+    const first = input.players[0]!;
+    await snapshots.save({ ...input, players: [first, { ...first, playerId: 1002 }] });
+
+    const selected = await snapshots.findLatestNByPlayer(club.clubId, 1001, 1);
+    const missing = await snapshots.findLatestNByPlayer(club.clubId, 9999, 1);
+
+    expect(selected[0]).toMatchObject({ clubId: 1, gameWeek: 1201, players: [{ playerId: 1001, name: "Player One" }] });
+    expect(missing[0]?.players).toEqual([]);
+  });
+
   it("keeps the current junior state by club and external id", async () => {
     const first = await juniors.resolveCurrentIdentity({
       juniorId: 5001,
