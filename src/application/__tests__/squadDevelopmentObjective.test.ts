@@ -29,6 +29,32 @@ const mockSnapshot: PersistedSnapshot = {
 afterEach(() => vi.restoreAllMocks());
 
 describe("saved development objectives in squad assessment", () => {
+  it("preserves youth market valuations when supplementary comparisons are skipped", async () => {
+    vi.spyOn(MongoPlayerRepository.prototype, "listDevelopmentOverrides").mockResolvedValue([]);
+    vi.spyOn(MongoPlayerRepository.prototype, "listSquadRoles").mockResolvedValue([]);
+    vi.spyOn(MongoCountryRepository.prototype, "getAll").mockResolvedValue([]);
+    const snapshot = {
+      ...mockSnapshot,
+      players: [
+        { ...mockSnapshot.players[0]!, age: 21 },
+        { ...mockSnapshot.players[0]!, playerId: 101, age: 30 }
+      ]
+    };
+    const input = { club: mockClub, snapshots: [snapshot], trainingWeeks: [] };
+
+    const full = await getSquadAssessment("club", input);
+    const youth = await getSquadAssessment("club", {
+      ...input,
+      marketPlayerMaxAge: 24,
+      includeMarketComparisons: false
+    });
+
+    expect(youth.depthPlayers[0]?.marketValue).toEqual(full.depthPlayers[0]?.marketValue);
+    expect(youth.depthPlayers[0]?.marketProjection).toEqual(full.depthPlayers[0]?.marketProjection);
+    expect(youth.depthPlayers[1]?.marketValue).toBeNull();
+    expect(youth.depthPlayers[0]?.marketTrainingComparison).toBeNull();
+  });
+
   it("builds projections only for the requested player", async () => {
     vi.spyOn(MongoPlayerRepository.prototype, "findDevelopmentOverride").mockResolvedValue(null);
     vi.spyOn(MongoPlayerRepository.prototype, "findSquadRole").mockResolvedValue(null);
