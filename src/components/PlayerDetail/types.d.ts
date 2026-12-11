@@ -8,7 +8,8 @@ export interface PlayerDetailProps {
   development: PlayerDevelopment | null;
   trainingDiagnostic: TrainingDiagnostic | null;
   trainingStatus: DashboardStatus;
-  squadPlanning: SquadPlanningBundle | null;
+  squadPlanning: Pick<SquadPlanningBundle, "assessment"> | null;
+  isPlanningLoading?: boolean;
   currency: string | null;
   onBack: () => void;
   onBackToSquad: () => void;

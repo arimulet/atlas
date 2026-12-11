@@ -70,11 +70,11 @@ export function PlayerDevelopmentPlan({
 }: PlayerDevelopmentPlanProps) {
   const [isEditorOpen, setIsEditorOpen] = useState(false);
 
-  if (isLoading && plan === null) {
+  if (isLoading) {
     return (
       <section className="atlas-player-detail-panel">
         <PanelTitle title="Development Plan" />
-        <p className="atlas-player-detail__message">Loading development plan...</p>
+        <p className="atlas-player-detail__message" role="status">Loading development plan...</p>
       </section>
     );
   }
