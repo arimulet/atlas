@@ -1,5 +1,6 @@
 import {
   buildAcquisitionDevelopmentPlan,
+  ACQUISITION_FORMATION_START_AGE,
   projectAcquisitionSkills,
   type AcquisitionTalentScenario,
   type AcquisitionDevelopmentPlan
@@ -416,23 +417,11 @@ export function simulatePlayerAcquisition(
   const activeAdvancedSlotsCount = context.activeAdvancedTraineeCount ?? 0;
   const hasAdvancedSlotAvailable = activeAdvancedSlotsCount < ADVANCED_TRAINING_SLOT_COUNT;
 
-  let trainHeadline = "Training not configured";
-  let trainDescription = "No training assigned for this position in current club settings.";
-
-  if (isCompatibleWithClubTraining) {
-    if (normalizedAge !== null && normalizedAge <= 23) {
-      if (hasAdvancedSlotAvailable) {
-        trainHeadline = `Will train ${trainedSkillName} (Advanced slot available)`;
-        trainDescription = `The player will benefit from ${trainedSkillName} training and an advanced slot is available in the club.`;
-      } else {
-        trainHeadline = `Will train ${trainedSkillName} (No advanced slot)`;
-        trainDescription = `Will benefit from ${trainedSkillName} training, but all club advanced slots are currently occupied. Will compete with existing talent.`;
-      }
-    } else {
-      trainHeadline = `Will train ${trainedSkillName} (Senior player)`;
-      trainDescription = `Given player age (${normalizedAge} y/o), training progress will be slow or focused on skill maintenance.`;
-    }
-  }
+  const projectsAdvancedTraining = normalizedAge !== null && normalizedAge < ACQUISITION_FORMATION_START_AGE;
+  const trainHeadline = projectsAdvancedTraining
+    ? `Simulated advanced training until age ${ACQUISITION_FORMATION_START_AGE}`
+    : "Simulated formation training";
+  const trainDescription = `The development plan assumes advanced training before age ${ACQUISITION_FORMATION_START_AGE} and formation training from that age, independent of current club training settings and slot availability.`;
 
   const buildTalentScenario = (talentScenario: AcquisitionTalentScenario) => {
     const development = buildAcquisitionDevelopmentPlan({
@@ -441,7 +430,6 @@ export function simulatePlayerAcquisition(
       profile: targetProfile,
       skills: normalizedSkills,
       trainingSkill: isCompatibleWithClubTraining ? trainedSkillKey : null,
-      hasAdvancedSlot: hasAdvancedSlotAvailable,
       currentGameWeek: context.currentGameWeek,
       targetLevels: input.targetLevels,
       talentScenario

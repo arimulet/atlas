@@ -104,7 +104,9 @@ export function generateNextTrainingCandidates(
 
   const continuation = context.formationContinuation;
   const expectedWeeklyTrainingPoints =
-    continuation && state.stepsCompleted >= continuation.afterStep
+    context.formationFromAge && state.estimatedAge + 1e-9 >= context.formationFromAge.age
+      ? context.formationFromAge.weeklyPoints
+      : continuation && state.stepsCompleted >= continuation.afterStep
       ? continuation.weeklyPoints
       : weeklyTrainingPoints(context);
   const talent = usableTalent(context);
@@ -228,6 +230,10 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
       while ((state.skills[candidate.skill] ?? 0) < candidate.toLevel && state.estimatedElapsedWeeks + simulatedWeeks < maximumTrajectoryWeeks) {
         const week = ++simulatedWeeks;
         const age = context.player.age + (state.estimatedElapsedWeeks + week - 1) / DEVELOPMENT_PATH_WEEKS_PER_YEAR;
+        const directWeeklyPoints =
+          context.formationFromAge && age + 1e-9 >= context.formationFromAge.age
+            ? context.formationFromAge.weeklyPoints
+            : candidate.expectedWeeklyTrainingPoints;
         for (const skill of RESIDUAL_TRAINING_SKILLS) {
           if (skill === "keeper" && context.player.formation !== "GK") continue;
           const level = state.skills[skill];
@@ -235,7 +241,7 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
           const maxLevel = skill === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL;
           if (level >= maxLevel) continue;
           const points = skill === candidate.skill
-            ? candidate.expectedWeeklyTrainingPoints
+            ? directWeeklyPoints
             : context.residualTraining.referenceWeeklyPoints * (skill === "stamina" ? RESIDUAL_STAMINA_FACTOR : RESIDUAL_TRAINING_FACTOR);
           let accumulated = (state.skillProgress?.[skill] ?? 0) + points;
           let currentLevel = level;
