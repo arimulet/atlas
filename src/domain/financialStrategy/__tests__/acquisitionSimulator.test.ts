@@ -212,9 +212,7 @@ describe("simulatePlayerAcquisition", () => {
     expect(available.talentScenarios.high.development?.steps.at(-1)?.week).toBeLessThan(
       available.talentScenarios.low.development?.steps.at(-1)?.week ?? 0
     );
-    expect(full.development?.steps[0]?.week).toBeGreaterThan(
-      available.development?.steps[0]?.week ?? 0
-    );
+    expect(full.talentScenarios).toEqual(available.talentScenarios);
   });
 
   it("incorporates additional weekly payroll and updates payroll coverage", () => {

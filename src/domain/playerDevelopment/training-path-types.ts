@@ -22,6 +22,7 @@ export interface TrainingPathContext {
   trainingHistory?: readonly TrainingHistory[];
   expectedWeeklyTrainingPoints?: number;
   formationContinuation?: { afterStep: number; weeklyPoints: number };
+  formationFromAge?: { age: number; weeklyPoints: number };
   residualTraining?: {
     referenceWeeklyPoints: number;
     progress: Partial<Record<DevelopmentSkill, HistoricalSkillProgress>>;
