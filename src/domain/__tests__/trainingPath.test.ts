@@ -83,6 +83,37 @@ function candidate(overrides: Partial<TrainingPathCandidate> = {}): TrainingPath
 }
 
 describe("Training Path Generator", () => {
+  it("switches within a skill block at the 25th birthday and preserves accumulated points", () => {
+    const initialAge = 25 - 1 / 13;
+    const input = context(
+      [{ skill: "pace", targetLevel: 11, priority: "primary" }],
+      {
+        player: player({ age: initialAge }),
+        expectedWeeklyTrainingPoints: 100,
+        formationFromAge: { age: 25, weeklyPoints: 5 },
+        residualTraining: { referenceWeeklyPoints: 100, progress: {} }
+      }
+    );
+    let accumulatedPoints = 0;
+    let expectedWeeks = 0;
+    do {
+      const age = initialAge + expectedWeeks / 13;
+      accumulatedPoints += expectedWeeks === 0 ? 100 : 5;
+      expectedWeeks += 1;
+      const required = calculateRequiredTrainingPoints({
+        talent: 1, age, skill: "pace", targetSkillLevel: 11
+      }).requiredTrainingPoints;
+      if (accumulatedPoints >= required) break;
+    } while (expectedWeeks < 100);
+    const path = generatePlayerTrainingPath(input);
+    expect(path.steps[0]?.simulatedWeeks).toBe(expectedWeeks);
+    expect(path.completed).toBe(true);
+    const birthdayCandidates = generateNextTrainingCandidates(input, {
+      ...createDevelopmentSimulationState(input), estimatedAge: 25
+    });
+    expect(birthdayCandidates[0]?.expectedWeeklyTrainingPoints).toBe(5);
+  });
+
   it("preserves the advanced prefix and changes training speed after the selected step", () => {
     const input = context(
       [{ skill: "defender", targetLevel: 16, priority: "primary" }],

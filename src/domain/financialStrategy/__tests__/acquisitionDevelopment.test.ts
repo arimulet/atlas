@@ -3,6 +3,37 @@ import { buildAcquisitionDevelopmentPlan, projectAcquisitionSkills } from "../ac
 import { calculateGameWeek, getSokkerSeason, normalizeSeasonWeek } from "../../sokker/calendar.js";
 
 describe("buildAcquisitionDevelopmentPlan", () => {
+  it("projects a young replacement independently of current club slot availability", () => {
+    const input = {
+      playerId: 40387150,
+      age: 16,
+      profile: "midfielder" as const,
+      skills: { stamina: 3, pace: 5, technique: 4, playmaker: 4, passing: 6 },
+      trainingSkill: "passing",
+      currentGameWeek: calculateGameWeek(79, 12),
+      talentScenario: "high" as const
+    };
+    const available = buildAcquisitionDevelopmentPlan({ ...input, hasAdvancedSlot: true });
+    const full = buildAcquisitionDevelopmentPlan({ ...input, hasAdvancedSlot: false });
+    expect(full).toEqual(available);
+    expect(full?.assumptions).toContain("formation training from that age");
+  });
+
+  it("uses formation from age 25 even when a slot is available", () => {
+    const input = {
+      playerId: 1,
+      profile: "defender" as const,
+      skills: { stamina: 11, pace: 12, defender: 12, technique: 10, passing: 10 },
+      trainingSkill: "defender",
+      currentGameWeek: calculateGameWeek(79, 1)
+    };
+    const young = buildAcquisitionDevelopmentPlan({ ...input, age: 24 });
+    const senior = buildAcquisitionDevelopmentPlan({ ...input, age: 25, hasAdvancedSlot: true });
+    expect(senior).toEqual(buildAcquisitionDevelopmentPlan({ ...input, age: 25, hasAdvancedSlot: false }));
+    expect(senior?.steps[0]?.week).toBeGreaterThan(young?.steps[0]?.week ?? 0);
+    expect(senior?.currentTrainingSteps[0]?.week).toBeGreaterThan(young?.currentTrainingSteps[0]?.week ?? 0);
+  });
+
   it("advances age with season transitions for the investment simulator example", () => {
     const currentGameWeek = calculateGameWeek(61, 9);
     const plan = buildAcquisitionDevelopmentPlan({

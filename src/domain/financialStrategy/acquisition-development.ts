@@ -27,6 +27,8 @@ export const ACQUISITION_TALENT_FACTORS: Readonly<Record<AcquisitionTalentScenar
   low: DEFAULT_TALENT_FOR_RELATIVE_COMPARISON * 1.2
 };
 
+export const ACQUISITION_FORMATION_START_AGE = 25;
+
 export interface AcquisitionSkillStep {
   skill: DevelopmentSkill;
   level: number;
@@ -75,7 +77,7 @@ export function buildAcquisitionDevelopmentPlan(input: {
   profile: DevelopmentProfile | null;
   skills: Record<string, number>;
   trainingSkill: string | null;
-  hasAdvancedSlot: boolean;
+  hasAdvancedSlot?: boolean;
   talentScenario?: AcquisitionTalentScenario;
   currentGameWeek?: number | null;
   targetLevels?: Partial<Record<DevelopmentSkill, number>>;
@@ -119,13 +121,16 @@ export function buildAcquisitionDevelopmentPlan(input: {
   const formations: Record<DevelopmentProfile, Formation> = {
     goalkeeper: "GK", defender: "DEF", midfielder: "MID", forward: "ATT"
   };
-  const trainingKind = input.hasAdvancedSlot ? "advanced" : "formation";
+  const trainingKind = input.age < ACQUISITION_FORMATION_START_AGE ? "advanced" : "formation";
   // Talent changes the required points; the weekly rate uses the neutral calibration.
   const referenceWeeklyPoints = calculateProjectedWeeklyTrainingPoints({
     talent: DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, intensity: 100, trainingKind: "advanced"
   });
   const expectedWeeklyTrainingPoints = calculateProjectedWeeklyTrainingPoints({
     talent: DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, intensity: 100, trainingKind
+  });
+  const formationWeeklyPoints = calculateProjectedWeeklyTrainingPoints({
+    talent: DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, intensity: 100, trainingKind: "formation"
   });
   const trainingPlayer = {
     formation: formations[profile],
@@ -140,6 +145,10 @@ export function buildAcquisitionDevelopmentPlan(input: {
       target: selectedTarget,
       talent,
       expectedWeeklyTrainingPoints,
+      formationFromAge: {
+        age: ACQUISITION_FORMATION_START_AGE,
+        weeklyPoints: formationWeeklyPoints
+      },
       residualTraining: { referenceWeeklyPoints, progress: {} }
     });
     return projectDevelopment({
@@ -243,6 +252,6 @@ export function buildAcquisitionDevelopmentPlan(input: {
               }))
             }]
       ) ?? [],
-    assumptions: `Estimates assume ${talentScenario} talent as a hypothetical scenario, continuous training at full effectiveness and no initial sublevel progress. General training increases other skills, including stamina. The Core projection assumes stamina meets its requirement even if projected growth falls short. Stamina is not a dedicated training step. The proposed plan requires changes of focus; a free advanced slot must be assigned. Core status is not a guarantee of selection.`
+    assumptions: `Estimates assume ${talentScenario} talent as a hypothetical scenario, advanced training until age ${ACQUISITION_FORMATION_START_AGE} and formation training from that age, independent of current club slot availability. Training is continuous at full effectiveness with no initial sublevel progress. Progress is preserved when training changes to formation. General training increases other skills, including stamina. The Core projection assumes stamina meets its requirement even if projected growth falls short. Stamina is not a dedicated training step. The proposed plan requires changes of focus. Core status is not a guarantee of selection.`
   };
 }
