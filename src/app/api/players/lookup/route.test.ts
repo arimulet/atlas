@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), createProvider: vi.fn(), getPlayer: vi.fn() }));
 vi.mock("@/lib/session", () => ({ getAuthenticatedUserServer: mocks.auth }));
-vi.mock("@atlas/application", () => ({ createSokkerDataProvider: mocks.createProvider }));
+vi.mock("@atlas/application", () => ({ getSokkerLookupProvider: mocks.createProvider }));
 import { POST } from "./route";
 
 const request = (body: unknown) => new NextRequest("http://localhost/api/players/lookup", {

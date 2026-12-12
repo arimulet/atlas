@@ -36,11 +36,15 @@ import {
 
 export class SokkerJsonApiProvider implements SokkerDataProvider {
   private sessionCookie: string | null = null;
+  private sessionExpiresAt = 0;
   private loginPromise: Promise<void> | null = null;
   private xmlSessionCookie: string | null = null;
   private xmlLoginPromise: Promise<void> | null = null;
 
-  constructor(private readonly credentials: SokkerCredentials) {}
+  constructor(
+    private readonly credentials: SokkerCredentials,
+    private readonly onTiming?: (phase: "authentication" | "request", durationMs: number) => void
+  ) {}
 
   private async loginXml(): Promise<void> {
     if (this.xmlSessionCookie) return;
@@ -81,7 +85,7 @@ export class SokkerJsonApiProvider implements SokkerDataProvider {
   }
 
   async login(): Promise<void> {
-    if (this.sessionCookie) {
+    if (this.sessionCookie && Date.now() < this.sessionExpiresAt) {
       return;
     }
 
@@ -265,7 +269,7 @@ export class SokkerJsonApiProvider implements SokkerDataProvider {
     };
   }
 
-  private async get<T>(path: string): Promise<T> {
+  private async get<T>(path: string, canRenewSession = true): Promise<T> {
     await this.login();
 
     const url = new URL(path, ensureTrailingSlash("https://sokker.org/api"));
@@ -274,10 +278,22 @@ export class SokkerJsonApiProvider implements SokkerDataProvider {
       throw new Error("Sokker JSON API provider is not authenticated.");
     }
 
+    const startedAt = performance.now();
     const response = await fetch(url, {
       method: "GET",
-      headers: { Cookie: sessionCookie }
+      headers: { Cookie: sessionCookie },
+      cache: "no-store"
     });
+
+    if ((response.status === 401 || response.status === 403) && canRenewSession) {
+      await response.body?.cancel();
+      this.onTiming?.("request", performance.now() - startedAt);
+      if (this.sessionCookie === sessionCookie) {
+        this.sessionCookie = null;
+        this.sessionExpiresAt = 0;
+      }
+      return this.get<T>(path, false);
+    }
 
     if (!response.ok) {
       throw new Error(
@@ -285,10 +301,15 @@ export class SokkerJsonApiProvider implements SokkerDataProvider {
       );
     }
 
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } finally {
+      this.onTiming?.("request", performance.now() - startedAt);
+    }
   }
 
   private async authenticate(): Promise<void> {
+    const startedAt = performance.now();
     const response = await fetch("https://sokker.org/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -305,6 +326,8 @@ export class SokkerJsonApiProvider implements SokkerDataProvider {
     }
 
     this.sessionCookie = readSessionCookie(response.headers.get("set-cookie"));
+    this.sessionExpiresAt = Date.now() + 10 * 60 * 1000;
+    this.onTiming?.("authentication", performance.now() - startedAt);
   }
 
   async getTransfers(
