@@ -1,4 +1,4 @@
-import { createSokkerDataProvider } from "@atlas/application";
+import { getSokkerLookupProvider } from "@atlas/application";
 import { inferPositionFromSkills } from "@atlas/domain";
 import { jsonResponse } from "@/lib/api-helper";
 import { getAuthenticatedUserServer } from "@/lib/session";
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const { playerId } = parsed.data;
-    const player = await createSokkerDataProvider({ login, password }).getPlayer(playerId);
+    const player = await getSokkerLookupProvider({ login, password }).getPlayer(playerId);
     const raw = player.skills;
     const skills = {
       stamina: raw.stamina, pace: raw.pace, technique: raw.technique, passing: raw.passing,

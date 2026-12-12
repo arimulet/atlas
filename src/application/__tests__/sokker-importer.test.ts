@@ -5,7 +5,7 @@ import trainersFixture from "../../test-fixtures/fixtures/sokker-json-api/traine
 import trainingFixture from "../../test-fixtures/fixtures/sokker-json-api/training.fixture.json" with { type: "json" };
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createSokkerDataProvider, SokkerJsonApiProvider } from "@atlas/application";
+import { createSokkerDataProvider, getSokkerLookupProvider, SokkerJsonApiProvider } from "@atlas/application";
 import {
   mapCurrentApiToCurrentClubContext,
   mapJuniorApiToJunior,
@@ -44,6 +44,41 @@ describe("createSokkerDataProvider", () => {
 });
 
 describe("SokkerJsonApiProvider", () => {
+  it("shares lookup authentication between requests and refreshes it after ten minutes", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    const mockFetch = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith("/auth/login")
+        ? new Response("{}", { headers: { "set-cookie": "PHPSESSID=cached-session" } })
+        : new Response(JSON.stringify(juniorsFixture))
+    );
+    vi.stubGlobal("fetch", mockFetch);
+    const credentials = { login: "lookup-test", password: "lookup-test" };
+    const provider = getSokkerLookupProvider(credentials);
+
+    await Promise.all([provider.getJuniors(), getSokkerLookupProvider(credentials).getJuniors()]);
+    expect(mockFetch.mock.calls.filter(([url]) => String(url).endsWith("/auth/login"))).toHaveLength(1);
+    now.mockReturnValue(1000 + 10 * 60 * 1000);
+    await provider.getJuniors();
+    expect(mockFetch.mock.calls.filter(([url]) => String(url).endsWith("/auth/login"))).toHaveLength(2);
+    expect(getSokkerLookupProvider({ ...credentials, password: "changed" })).not.toBe(provider);
+  });
+
+  it("renews a rejected session once and stops retrying if access remains denied", async () => {
+    const mockFetch = vi.fn()
+      .mockResolvedValueOnce(new Response("{}", { headers: { "set-cookie": "PHPSESSID=old" } }))
+      .mockResolvedValueOnce(new Response("", { status: 401 }))
+      .mockResolvedValueOnce(new Response("{}", { headers: { "set-cookie": "PHPSESSID=new" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(juniorsFixture)))
+      .mockResolvedValueOnce(new Response("", { status: 403 }))
+      .mockResolvedValueOnce(new Response("{}", { headers: { "set-cookie": "PHPSESSID=last" } }))
+      .mockResolvedValueOnce(new Response("", { status: 403 }));
+    vi.stubGlobal("fetch", mockFetch);
+    const provider = new SokkerJsonApiProvider({ login: "user", password: "password" });
+    expect(await provider.getJuniors()).toHaveLength(2);
+    await expect(provider.getJuniors()).rejects.toThrow("403");
+    expect(mockFetch).toHaveBeenCalledTimes(7);
+  });
+
   it("reports authentication failures without propagating the response body", async () => {
     const mockFetch = vi
       .fn()
@@ -366,5 +401,6 @@ describe("Sokker API canonical mappers", () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
