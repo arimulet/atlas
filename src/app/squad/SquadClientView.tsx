@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   fetchClubDiagnostic,
+  fetchMarketValue,
   fetchSquadPlayers,
-  fetchSquadPlanning,
   resetSquadRoleAssignment,
   saveSquadRoleAssignment,
   syncSokker,
@@ -23,6 +23,7 @@ import type {
 import { AppShell } from "@/components/AppShell";
 import { MarketValue } from "@/app/features/marketValue/MarketValue";
 import { Squad } from "@/components/Squad";
+import type { SquadPlanningAssessmentPreview } from "@/components/Squad/types";
 import { createPlayerTrainingProjectionSummaries } from "@/app/view-models/player-detail-view-model";
 import type { SokkerImportCredentials } from "@/components/SokkerImporterForm/types";
 import { pathForMainView, pathForPlayerDetail } from "@/app/routing";
@@ -62,7 +63,10 @@ export function SquadClientView({
   const [isSokkerImportOpen, setIsSokkerImportOpen] = useState(false);
   const [playerDevelopment, setPlayerDevelopment] = useState<PlayerDevelopment | null>(null);
   const [squadPlanningStatus, setSquadPlanningStatus] = useState<DashboardStatus>("idle");
-  const [squadPlanning, setSquadPlanning] = useState<Pick<
+  const [squadPlanning, setSquadPlanning] = useState<SquadPlanningAssessmentPreview | null>(null);
+  const [marketValueStatus, setMarketValueStatus] = useState<DashboardStatus>("idle");
+  const [marketValuePlayers, setMarketValuePlayers] = useState<TrainingPageData["players"]>([]);
+  const [marketValuePlanning, setMarketValuePlanning] = useState<Pick<
     SquadPlanningBundle,
     "assessment"
   > | null>(null);
@@ -76,50 +80,65 @@ export function SquadClientView({
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
-  const loadSquadPlanningData = useCallback(async (): Promise<boolean> => {
-    setSquadPlanningStatus("loading");
-    try {
-      const assessment = await fetchSquadPlanning(undefined, isMarketValue);
-      setSquadPlanning({ assessment });
+  const applySquadPlayersPayload = useCallback(
+    (payload: Awaited<ReturnType<typeof fetchSquadPlayers>>) => {
+      const { development: dev, training: train, planning } = payload;
+      setWeeklyTrainingIntelligence(
+        dev.trainingRecommendations ? { recommendations: dev.trainingRecommendations } : null
+      );
+      setPlayerDevelopment(dev);
+      setTraining(train);
+      setSquadPlanning({ assessment: { depthPlayers: planning } });
       setSquadPlanningStatus("ready");
-      return true;
-    } catch {
-      setSquadPlanning(null);
-      setSquadPlanningStatus("error");
-      return false;
-    }
-  }, [isMarketValue]);
+      setTrainingStatus("ready");
+    },
+    []
+  );
 
   const loadSquadData = useCallback(async () => {
-    setTrainingStatus("loading");
-    void loadSquadPlanningData();
     void fetchClubDiagnostic()
       .then((diag) => setTrainingDiagnostic(diag))
       .catch(() => setTrainingDiagnostic(null));
 
-    try {
-      const { development: dev, training: train } = await fetchSquadPlayers();
-      setWeeklyTrainingIntelligence(
-        dev.trainingRecommendations ? { recommendations: dev.trainingRecommendations } : null
-      );
+    if (isMarketValue) {
+      setMarketValueStatus("loading");
+      try {
+        const data = await fetchMarketValue();
+        setMarketValuePlayers(data.players);
+        setMarketValuePlanning({ assessment: data.assessment });
+        setMarketValueStatus("ready");
+      } catch {
+        setMarketValuePlayers([]);
+        setMarketValuePlanning(null);
+        setMarketValueStatus("error");
+      }
+      return;
+    }
 
-      setPlayerDevelopment(dev);
-      setTraining(train);
-      setTrainingStatus("ready");
+    setTrainingStatus("loading");
+    setSquadPlanningStatus("loading");
+    try {
+      const payload = await fetchSquadPlayers();
+      applySquadPlayersPayload(payload);
     } catch {
       setPlayerDevelopment(null);
       setTraining(null);
+      setSquadPlanning(null);
+      setSquadPlanningStatus("error");
       setTrainingDiagnostic(null);
       setWeeklyTrainingIntelligence(null);
       setTrainingStatus("error");
     }
-  }, [loadSquadPlanningData]);
+  }, [applySquadPlayersPayload, isMarketValue]);
 
   useEffect(() => {
     if (!isAuthenticated && !authLoading) {
       setPlayerDevelopment(null);
       setSquadPlanning(null);
       setSquadPlanningStatus("idle");
+      setMarketValuePlayers([]);
+      setMarketValuePlanning(null);
+      setMarketValueStatus("idle");
       setTraining(null);
       setTrainingDiagnostic(null);
       setWeeklyTrainingIntelligence(null);
@@ -161,14 +180,16 @@ export function SquadClientView({
         await saveSquadRoleAssignment(playerId, role);
       }
 
-      const reloaded = await loadSquadPlanningData();
-      if (!reloaded) {
+      try {
+        const payload = await fetchSquadPlayers();
+        applySquadPlayersPayload(payload);
+      } catch {
         throw new Error(
           "Squad role was saved, but the updated squad planning could not be loaded."
         );
       }
     },
-    [loadSquadPlanningData]
+    [applySquadPlayersPayload]
   );
 
   const handleSokkerImport = useCallback(
@@ -238,23 +259,15 @@ export function SquadClientView({
     >
       {isMarketValue ? (
         <MarketValue
-          players={training?.players ?? []}
-          planning={squadPlanning}
-          status={
-            trainingStatus === "error" || squadPlanningStatus === "error"
-              ? "error"
-              : trainingStatus !== "ready"
-                ? trainingStatus
-                : squadPlanningStatus
-          }
+          players={marketValuePlayers}
+          planning={marketValuePlanning}
+          status={marketValueStatus}
           currency={currency}
           onSelectPlayer={handleSelectPlayer}
         />
       ) : (
         <Squad
-          clubId={activeClub?.id ?? playerDevelopment?.clubId ?? null}
           currency={currency}
-          development={playerDevelopment}
           onSelectPlayer={handleSelectPlayer}
           onSaveSquadRole={handleSaveSquadRole}
           projectionSummaries={projectionSummaries}

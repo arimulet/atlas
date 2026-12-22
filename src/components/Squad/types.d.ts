@@ -1,6 +1,6 @@
 import type {
   DashboardStatus,
-  PlayerDevelopment,
+  SquadPlayerPlanningSummary,
   SquadPlanningBundle,
   SquadRole,
   TrainingPageData,
@@ -10,13 +10,17 @@ import type { TrainingDiagnostic } from "@/app/view-models/training-view-model";
 import type { PlayerTrainingProjectionSummary } from "@/app/view-models/player-detail-view-model";
 import type { SquadPlayerRow } from "@/app/view-models/squad-view-model";
 
+export interface SquadPlanningAssessmentPreview {
+  assessment: {
+    depthPlayers: readonly SquadPlayerPlanningSummary[];
+  };
+}
+
 export interface SquadProps {
-  clubId?: string | null;
-  development: PlayerDevelopment | null;
   onSelectPlayer: (playerId: string) => void;
   onSaveSquadRole: (playerId: string, role: SquadRole | null) => Promise<void>;
   projectionSummaries?: ReadonlyMap<string, PlayerTrainingProjectionSummary>;
-  squadPlanning: Pick<SquadPlanningBundle, "assessment"> | null;
+  squadPlanning: SquadPlanningAssessmentPreview | null;
   squadPlanningStatus: DashboardStatus;
   training: TrainingPageData | null;
   trainingDiagnostic: TrainingDiagnostic | null;

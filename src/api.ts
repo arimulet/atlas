@@ -2,8 +2,10 @@ import type {
   ClubDashboard,
   DiagnosticFinding,
   ImportResponse,
+  MarketValueData,
   PlayerDevelopment,
   RealYouthAcademyPlanning,
+  SquadPlayerPlanningSummary,
   SquadPlanningData,
   SquadPlanningBundle,
   TrainingPageData,
@@ -349,6 +351,7 @@ export async function fetchSquadPlayers(): Promise<{
   development: PlayerDevelopment & {
     trainingRecommendations: WeeklyTrainingIntelligence["recommendations"] | null;
   };
+  planning: SquadPlayerPlanningSummary[];
 }> {
   const response = await fetchAuthenticated("/api/players");
   if (!response.ok) throw new Error("Players API returned an unexpected response.");
@@ -420,17 +423,23 @@ export async function fetchPlayersWatch(): Promise<{
   return response.json();
 }
 
-export async function fetchSquadPlanning(
-  _clubId?: string,
-  includeMarketValues = true
-): Promise<SquadPlanningData> {
-  const response = await fetchAuthenticated(
-    `/api/players/squad-planning${includeMarketValues ? "" : "?market=false"}`
-  );
+export async function fetchSquadPlanning(_clubId?: string): Promise<SquadPlanningData> {
+  const response = await fetchAuthenticated("/api/players/squad-planning");
   const body = (await response.json()) as SquadPlanningData;
 
   if (!response.ok || !body) {
     throw new Error("Squad Planning API returned an unexpected response.");
+  }
+
+  return body;
+}
+
+export async function fetchMarketValue(_clubId?: string): Promise<MarketValueData> {
+  const response = await fetchAuthenticated("/api/players/market-value");
+  const body = (await response.json()) as MarketValueData;
+
+  if (!response.ok || !body) {
+    throw new Error("Market Value API returned an unexpected response.");
   }
 
   return body;

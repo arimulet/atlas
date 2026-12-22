@@ -1,15 +1,10 @@
 import { getSquadAssessment } from "@atlas/application";
 import { getEffectiveClubId, handleApiError, jsonResponse } from "@/lib/api-helper";
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
     const clubId = await getEffectiveClubId();
-    const data = await getSquadAssessment(
-      clubId,
-      new URL(request.url).searchParams.get("market") === "false"
-        ? { includeMarketValues: false }
-        : undefined
-    );
+    const data = await getSquadAssessment(clubId, { includeMarketValues: false });
     return jsonResponse(data);
   } catch (error) {
     return handleApiError(error);
