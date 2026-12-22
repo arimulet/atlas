@@ -281,6 +281,7 @@ export interface TrainingPagePlayer {
     advanced: boolean;
   };
   value?: number | null;
+  wage?: number | null;
   valueChange?: number | null;
   latestReport?: TrainingReport | null;
   talentEstimate?: TalentEstimate | null;

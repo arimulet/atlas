@@ -52,6 +52,7 @@ const TRAINING_POSITION_TITLES: Record<TrainingPositionCode, string> = {
 };
 
 interface TrainingPlayerTablesProps {
+  showWage?: boolean;
   configuration: TrainingPageData["configuration"];
   currency?: string | null;
   diagnostic: TrainingProps["trainingDiagnostic"];
@@ -66,6 +67,7 @@ interface TrainingPlayerTablesProps {
 }
 
 export function TrainingPlayerTables({
+  showWage = false,
   configuration,
   currency,
   diagnostic,
@@ -116,6 +118,7 @@ export function TrainingPlayerTables({
               <span>{positionRows.length} players</span>
             </div>
             <TrainingPositionTable
+              showWage={showWage}
               currency={currency}
               history={processedHistory}
               onSaveSquadRole={onSaveSquadRole}
@@ -135,6 +138,7 @@ export function TrainingPlayerTables({
 }
 
 interface TrainingPositionTableProps {
+  showWage: boolean;
   currency?: string | null;
   history: TrainingReport[];
   onSaveSquadRole?: (playerId: string, role: SquadRole | null) => Promise<void>;
@@ -148,6 +152,7 @@ interface TrainingPositionTableProps {
 }
 
 function TrainingPositionTable({
+  showWage,
   currency,
   history,
   onSaveSquadRole,
@@ -172,6 +177,7 @@ function TrainingPositionTable({
           {PLAYER_SKILL_DEFINITIONS.map((skill) => (
             <col className="is-skill" key={skill.key} />
           ))}
+          {showWage ? <col className="is-wage" /> : null}
           <col className="is-planning" />
         </colgroup>
         <thead>
@@ -200,6 +206,7 @@ function TrainingPositionTable({
                 {skill.shortLabel}
               </th>
             ))}
+            {showWage ? <th scope="col">Wage</th> : null}
             <th className="atlas-training-table__col-planning" scope="col">
               Planning
             </th>
@@ -209,6 +216,7 @@ function TrainingPositionTable({
           {players.length > 0 ? (
             players.map((player) => (
               <TrainingPlayerRows
+                showWage={showWage}
                 currency={currency}
                 history={history.filter((report) => String(report.playerId) === player.playerId)}
                 isDetailsOpen={expandedPlayerId === player.playerId}
@@ -230,7 +238,7 @@ function TrainingPositionTable({
             ))
           ) : (
             <tr>
-              <td className="atlas-training-table__empty" colSpan={14}>
+              <td className="atlas-training-table__empty" colSpan={showWage ? 15 : 14}>
                 No players assigned.
               </td>
             </tr>
@@ -242,6 +250,7 @@ function TrainingPositionTable({
 }
 
 interface TrainingPlayerRowsProps {
+  showWage: boolean;
   currency?: string | null;
   history: TrainingReport[];
   isDetailsOpen: boolean;
@@ -257,6 +266,7 @@ interface TrainingPlayerRowsProps {
 }
 
 function TrainingPlayerRows({
+  showWage,
   currency,
   history,
   isDetailsOpen,
@@ -340,6 +350,11 @@ function TrainingPlayerRows({
             value={skillValue(sourcePlayer, sourcePlayer?.latestReport?.skills, skill.key)}
           />
         ))}
+        {showWage ? (
+          <td className="atlas-training-table__numeric atlas-training-table__wage">
+            {formatMarketMoney(sourcePlayer?.wage ?? null, currency ?? null)}
+          </td>
+        ) : null}
         <td className="atlas-training-table__planning">
           {!depthPlayer && squadPlanningStatus === "loading" ? (
             <span>Loading…</span>
@@ -364,7 +379,7 @@ function TrainingPlayerRows({
       </tr>
       {isDetailsOpen ? (
         <tr className="atlas-training-player-detail-row">
-          <td colSpan={14}>
+          <td colSpan={showWage ? 15 : 14}>
             <div className="atlas-training-player-detail__content">
               <dl>
                 <div>

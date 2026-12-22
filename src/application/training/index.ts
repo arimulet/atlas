@@ -1181,6 +1181,7 @@ function mapPlayer(
       position: trainingPosition
     },
     value: player.value,
+    wage: player.wage ?? null,
     valueChange: previousValue === null ? null : player.value - previousValue,
     latestReport: latestByPlayer.get(player.playerId) ?? null,
     talentEstimate,

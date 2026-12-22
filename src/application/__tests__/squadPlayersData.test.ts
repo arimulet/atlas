@@ -1,11 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MongoClubRepository, MongoPlayerRepository, MongoSnapshotRepository, MongoTrainingWeekRepository } from "@atlas/database";
-import { getSquadPlayersData, invalidateTrainingCache } from "../training/index.js";
+import { getSquadPlayersData, getTrainingPageData, invalidateTrainingCache } from "../training/index.js";
 
 describe("squad players data", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     invalidateTrainingCache();
+  });
+
+  it("includes the latest snapshot wage in training data", async () => {
+    vi.spyOn(MongoClubRepository.prototype, "findById").mockResolvedValue({ clubId: 1, training: null } as never);
+    vi.spyOn(MongoSnapshotRepository.prototype, "findLatestNByClub").mockResolvedValue([
+      { id: "snapshot", snapshotDate: new Date("2026-01-01"), players: [
+        { id: "player", playerId: 1, name: "Player", age: 20, value: 500000, wage: 12345, training: { position: 1, advanced: false } }
+      ] } as never
+    ]);
+    vi.spyOn(MongoTrainingWeekRepository.prototype, "listByClub").mockResolvedValue([]);
+    vi.spyOn(MongoPlayerRepository.prototype, "listByClub").mockResolvedValue([]);
+
+    const data = await getTrainingPageData("club");
+    expect(data.players[0]).toMatchObject({ playerId: 1, wage: 12345 });
   });
 
   it("shares reads across training and development and invalidates after updates", async () => {

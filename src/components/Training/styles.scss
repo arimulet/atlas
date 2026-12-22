@@ -1093,7 +1093,8 @@
   width: 4%;
 }
 
-.atlas .atlas-training-table--skills col.is-market-value {
+.atlas .atlas-training-table--skills col.is-market-value,
+.atlas .atlas-training-table--skills col.is-wage {
   width: 11%;
 }
 
@@ -1494,7 +1495,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/* Age & Value group together (col 3); Skills starts at FOR (col 5) and ends at SCO (col 13). Market Value is col 14. Planning is col 15. */
+/* Age and value precede skills; wage and planning follow them when wage is shown. */
 .atlas .atlas-training-table--skills thead .atlas-training-table__columns-row th:nth-child(3),
 .atlas .atlas-training-table--skills tbody td:nth-child(3) {
   border-left: 1px solid var(--atlas-border);

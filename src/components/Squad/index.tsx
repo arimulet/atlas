@@ -1,17 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
-import type { TrainingPageData } from "@atlas/web/app/types";
-import { formatTrainingPriority } from "@/app/formatters";
 import type { SquadProps } from "./types";
-import {
-  TRAINING_POSITIONS,
-  type TrainingPositionCode
-} from "@/app/view-models/training-view-model";
 import { recommendationLabel } from "@/components/Training/training-intelligence-view-model";
 import { useWeeklyTrainingIntelligence } from "@/components/Training/useWeeklyTrainingIntelligence";
 import { RecentTrainingProgressModal } from "@/components/Training/RecentTrainingProgressModal";
 import { TrainingPlayerTables } from "@/components/Training/TrainingPlayerTables";
 import { registerPlayerCountries } from "@/context/PlayerCountryContext";
-import { PositionBadge } from "@/components/PositionBadge";
 export { SquadPlanningRoleControl } from "./SquadPlanningRoleControl";
 
 export function Squad({
@@ -65,12 +58,9 @@ export function Squad({
         </button>
       </header>
 
-      <div className="atlas-squad__overview">
-        <TrainingConfiguration configuration={training?.configuration ?? null} />
-      </div>
-
       {trainingStatus === "ready" ? (
         <TrainingPlayerTables
+          showWage
           configuration={training?.configuration ?? null}
           currency={currency}
           diagnostic={trainingDiagnostic}
@@ -100,39 +90,6 @@ export function Squad({
       />
     </div>
   );
-}
-
-interface TrainingConfigurationProps {
-  configuration: TrainingPageData["configuration"];
-}
-
-function TrainingConfiguration({ configuration }: TrainingConfigurationProps) {
-  return (
-    <section className="atlas-training-panel" aria-labelledby="training-configuration-title">
-      <h2
-        id="training-configuration-title"
-        className="atlas-training-panel__title atlas-section-title"
-      >
-        Training Configuration
-      </h2>
-      {configuration ? (
-        <div className="atlas-training-configuration">
-          {TRAINING_POSITIONS.map((position: { code: TrainingPositionCode }) => (
-            <div className="atlas-training-configuration__item" key={position.code}>
-              <PositionBadge position={position.code} />
-              <strong>{skillLabel(configuration[position.code])}</strong>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="atlas-training-panel__message">Training configuration is not available.</p>
-      )}
-    </section>
-  );
-}
-
-function skillLabel(skill: number | null): string {
-  return skill === null ? "—" : formatTrainingPriority(skill);
 }
 
 interface SquadMessageProps {
