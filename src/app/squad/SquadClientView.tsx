@@ -21,6 +21,7 @@ import type {
   WeeklyTrainingIntelligence
 } from "@/app/types";
 import { AppShell } from "@/components/AppShell";
+import { MarketValue } from "@/app/features/marketValue/MarketValue";
 import { Squad } from "@/components/Squad";
 import { createPlayerTrainingProjectionSummaries } from "@/app/view-models/player-detail-view-model";
 import type { SokkerImportCredentials } from "@/components/SokkerImporterForm/types";
@@ -33,9 +34,14 @@ import type { ServerSessionUser } from "@/lib/session";
 interface SquadClientViewProps {
   initialServerUser: ServerSessionUser | null;
   initialClub: ActiveClubInfo | null;
+  isMarketValue?: boolean;
 }
 
-export function SquadClientView({ initialServerUser, initialClub }: SquadClientViewProps) {
+export function SquadClientView({
+  initialServerUser,
+  initialClub,
+  isMarketValue = false
+}: SquadClientViewProps) {
   const { user, loading: authLoading } = useAuth();
   const { club: clientClub, hydrateClub } = useClub();
   const router = useRouter();
@@ -56,19 +62,24 @@ export function SquadClientView({ initialServerUser, initialClub }: SquadClientV
   const [isSokkerImportOpen, setIsSokkerImportOpen] = useState(false);
   const [playerDevelopment, setPlayerDevelopment] = useState<PlayerDevelopment | null>(null);
   const [squadPlanningStatus, setSquadPlanningStatus] = useState<DashboardStatus>("idle");
-  const [squadPlanning, setSquadPlanning] = useState<Pick<SquadPlanningBundle, "assessment"> | null>(null);
+  const [squadPlanning, setSquadPlanning] = useState<Pick<
+    SquadPlanningBundle,
+    "assessment"
+  > | null>(null);
   const [trainingStatus, setTrainingStatus] = useState<DashboardStatus>("idle");
   const [training, setTraining] = useState<TrainingPageData | null>(null);
   const [trainingDiagnostic, setTrainingDiagnostic] = useState<ImportResponse["diagnostic"]>(null);
-  const [weeklyTrainingIntelligence, setWeeklyTrainingIntelligence] =
-    useState<Pick<WeeklyTrainingIntelligence, "recommendations"> | null>(null);
+  const [weeklyTrainingIntelligence, setWeeklyTrainingIntelligence] = useState<Pick<
+    WeeklyTrainingIntelligence,
+    "recommendations"
+  > | null>(null);
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
   const loadSquadPlanningData = useCallback(async (): Promise<boolean> => {
     setSquadPlanningStatus("loading");
     try {
-      const assessment = await fetchSquadPlanning();
+      const assessment = await fetchSquadPlanning(undefined, isMarketValue);
       setSquadPlanning({ assessment });
       setSquadPlanningStatus("ready");
       return true;
@@ -77,7 +88,7 @@ export function SquadClientView({ initialServerUser, initialClub }: SquadClientV
       setSquadPlanningStatus("error");
       return false;
     }
-  }, []);
+  }, [isMarketValue]);
 
   const loadSquadData = useCallback(async () => {
     setTrainingStatus("loading");
@@ -88,7 +99,9 @@ export function SquadClientView({ initialServerUser, initialClub }: SquadClientV
 
     try {
       const { development: dev, training: train } = await fetchSquadPlayers();
-      setWeeklyTrainingIntelligence(dev.trainingRecommendations ? { recommendations: dev.trainingRecommendations } : null);
+      setWeeklyTrainingIntelligence(
+        dev.trainingRecommendations ? { recommendations: dev.trainingRecommendations } : null
+      );
 
       setPlayerDevelopment(dev);
       setTraining(train);
@@ -214,29 +227,45 @@ export function SquadClientView({ initialServerUser, initialClub }: SquadClientV
 
   return (
     <AppShell
-      activeView="squad"
+      activeView={isMarketValue ? "market-value" : "squad"}
       diagnosticAlertCount={diagnosticAlertCount}
       isSokkerImportOpen={isSokkerImportOpen}
-      navigationKey="/squad"
+      navigationKey={isMarketValue ? "/squad/market-value" : "/squad"}
       onViewChange={handleViewChange}
       onCloseSokkerImport={() => setIsSokkerImportOpen(false)}
       onOpenSokkerImport={() => setIsSokkerImportOpen(true)}
       onSokkerImport={handleSokkerImport}
     >
-      <Squad
-        clubId={activeClub?.id ?? playerDevelopment?.clubId ?? null}
-        currency={currency}
-        development={playerDevelopment}
-        onSelectPlayer={handleSelectPlayer}
-        onSaveSquadRole={handleSaveSquadRole}
-        projectionSummaries={projectionSummaries}
-        squadPlanning={squadPlanning}
-        squadPlanningStatus={squadPlanningStatus}
-        training={training}
-        trainingDiagnostic={trainingDiagnostic}
-        trainingStatus={trainingStatus}
-        weeklyTrainingIntelligence={weeklyTrainingIntelligence}
-      />
+      {isMarketValue ? (
+        <MarketValue
+          players={training?.players ?? []}
+          planning={squadPlanning}
+          status={
+            trainingStatus === "error" || squadPlanningStatus === "error"
+              ? "error"
+              : trainingStatus !== "ready"
+                ? trainingStatus
+                : squadPlanningStatus
+          }
+          currency={currency}
+          onSelectPlayer={handleSelectPlayer}
+        />
+      ) : (
+        <Squad
+          clubId={activeClub?.id ?? playerDevelopment?.clubId ?? null}
+          currency={currency}
+          development={playerDevelopment}
+          onSelectPlayer={handleSelectPlayer}
+          onSaveSquadRole={handleSaveSquadRole}
+          projectionSummaries={projectionSummaries}
+          squadPlanning={squadPlanning}
+          squadPlanningStatus={squadPlanningStatus}
+          training={training}
+          trainingDiagnostic={trainingDiagnostic}
+          trainingStatus={trainingStatus}
+          weeklyTrainingIntelligence={weeklyTrainingIntelligence}
+        />
+      )}
     </AppShell>
   );
 }

@@ -14,7 +14,7 @@ describe("Sidebar", () => {
     const html = renderToStaticMarkup(
       <Sidebar activeView="squad" diagnosticAlertCount={0} onViewChange={vi.fn()} />
     );
-    const labels = ["First Team", "Youth", "Performances", "Player Decisions"];
+    const labels = ["First Team", "Market Value", "Youth", "Performances", "Player Decisions"];
     const positions = labels.map((label) => html.indexOf(label));
 
     expect(positions.every((position) => position >= 0)).toBe(true);

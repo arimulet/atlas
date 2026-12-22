@@ -6,6 +6,7 @@ const pageNameByPath: Record<string, string> = {
   "/finances": "Finances",
   "/insights": "Insights",
   "/investment-simulator": "Investment Simulator",
+  "/squad/market-value": "Market Value",
   "/player-decisions": "Player Decisions",
   "/squad": "Squad",
   "/stadium": "Stadium",
