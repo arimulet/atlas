@@ -2,8 +2,10 @@ import type {
   ClubDashboard,
   DiagnosticFinding,
   ImportResponse,
+  MarketValueData,
   PlayerDevelopment,
   RealYouthAcademyPlanning,
+  SquadPlayerPlanningSummary,
   SquadPlanningData,
   SquadPlanningBundle,
   TrainingPageData,
@@ -52,20 +54,30 @@ export interface IndividualSquadPlanning {
   potential: Pick<PlayerDetailViewModel, "projection" | "talent" | "training"> | null;
 }
 
-export async function fetchIndividualPlayerDevelopment(playerId: string): Promise<IndividualPlayerDevelopment> {
-  const response = await fetchAuthenticated(`/api/players/${encodeURIComponent(playerId)}/development`);
+export async function fetchIndividualPlayerDevelopment(
+  playerId: string
+): Promise<IndividualPlayerDevelopment> {
+  const response = await fetchAuthenticated(
+    `/api/players/${encodeURIComponent(playerId)}/development`
+  );
   if (!response.ok) throw new Error("Player development could not be loaded.");
   return response.json() as Promise<IndividualPlayerDevelopment>;
 }
 
 export async function fetchIndividualTrainingHistory(playerId: string): Promise<TrainingReport[]> {
-  const response = await fetchAuthenticated(`/api/players/${encodeURIComponent(playerId)}/training`);
+  const response = await fetchAuthenticated(
+    `/api/players/${encodeURIComponent(playerId)}/training`
+  );
   if (!response.ok) throw new Error("Training history could not be loaded.");
   return response.json() as Promise<TrainingReport[]>;
 }
 
-export async function fetchIndividualSquadPlanning(playerId: string): Promise<IndividualSquadPlanning> {
-  const response = await fetchAuthenticated(`/api/players/${encodeURIComponent(playerId)}/squad-planning`);
+export async function fetchIndividualSquadPlanning(
+  playerId: string
+): Promise<IndividualSquadPlanning> {
+  const response = await fetchAuthenticated(
+    `/api/players/${encodeURIComponent(playerId)}/squad-planning`
+  );
   if (!response.ok) throw new Error("Player planning could not be loaded.");
   return response.json() as Promise<IndividualSquadPlanning>;
 }
@@ -304,7 +316,8 @@ export interface PlayerLookupResult {
 
 export async function lookupPlayer(playerId: number): Promise<PlayerLookupResult> {
   const response = await fetchAuthenticated("/api/players/lookup", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ playerId })
   });
   const body = (await response.json()) as PlayerLookupResult & { error?: string };
@@ -335,7 +348,10 @@ export async function fetchAcquisitionSimulation(
 
 export async function fetchSquadPlayers(): Promise<{
   training: TrainingPageData;
-  development: PlayerDevelopment & { trainingRecommendations: WeeklyTrainingIntelligence["recommendations"] | null };
+  development: PlayerDevelopment & {
+    trainingRecommendations: WeeklyTrainingIntelligence["recommendations"] | null;
+  };
+  planning: SquadPlayerPlanningSummary[];
 }> {
   const response = await fetchAuthenticated("/api/players");
   if (!response.ok) throw new Error("Players API returned an unexpected response.");
@@ -389,13 +405,19 @@ export async function fetchPlayerDevelopment(_clubId?: string): Promise<PlayerDe
   return body;
 }
 
-export async function fetchActionQueue(): Promise<{ squad: SquadPlanningBundle | null; financial: FinancialStrategyData | null }> {
+export async function fetchActionQueue(): Promise<{
+  squad: SquadPlanningBundle | null;
+  financial: FinancialStrategyData | null;
+}> {
   const response = await fetchAuthenticated("/api/players/action-queue");
   if (!response.ok) throw new Error("Action queue could not be loaded.");
   return response.json();
 }
 
-export async function fetchPlayersWatch(): Promise<{ dashboard: ClubDashboard | null; youth: RealYouthAcademyPlanning | null }> {
+export async function fetchPlayersWatch(): Promise<{
+  dashboard: ClubDashboard | null;
+  youth: RealYouthAcademyPlanning | null;
+}> {
   const response = await fetchAuthenticated("/api/players/players-watch");
   if (!response.ok) throw new Error("Player signals could not be loaded.");
   return response.json();
@@ -407,6 +429,17 @@ export async function fetchSquadPlanning(_clubId?: string): Promise<SquadPlannin
 
   if (!response.ok || !body) {
     throw new Error("Squad Planning API returned an unexpected response.");
+  }
+
+  return body;
+}
+
+export async function fetchMarketValue(_clubId?: string): Promise<MarketValueData> {
+  const response = await fetchAuthenticated("/api/players/market-value");
+  const body = (await response.json()) as MarketValueData;
+
+  if (!response.ok || !body) {
+    throw new Error("Market Value API returned an unexpected response.");
   }
 
   return body;

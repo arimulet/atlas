@@ -6,7 +6,7 @@ import type {
   DevelopmentProjectionMilestone
 } from "../playerDevelopment/index.js";
 import { calibratePlayerMarketValue } from "./calibration.js";
-import type { CalibratedPlayerMarketValueEstimate } from "./calibration-types.js";
+import type { MarketComparable, CalibratedPlayerMarketValueEstimate } from "./calibration-types.js";
 import { estimatePlayerMarketValue } from "./index.js";
 import type {
   MarketValueRange,
@@ -69,6 +69,7 @@ export function projectPlayerMarketValue(
       estimatedAge: state.estimatedAge,
       skills: cloneSkills(skills),
       marketValue: cloneRange(valuation.range),
+      comparables: valuation.comparables ?? [],
       valueGainFromCurrent,
       valueGainFromPrevious,
       cumulativeTrainingWeeks: finiteOrNull(projectionStep.cumulativeWeeks),
@@ -145,9 +146,7 @@ export function projectMarketValueAtHorizon(
   return extractMarketValueAtHorizon(projection, horizonWeeks);
 }
 
-function isPlayerMarketValueProjection(
-  val: unknown
-): val is PlayerMarketValueProjection {
+function isPlayerMarketValueProjection(val: unknown): val is PlayerMarketValueProjection {
   return typeof val === "object" && val !== null && "points" in val && "current" in val;
 }
 
@@ -295,6 +294,7 @@ function valueProjectedState(
 ): {
   range: MarketValueRange | null;
   confidence: Confidence;
+  comparables?: MarketComparable[];
   hasComparableEvidence: boolean;
 } {
   const stepSokkerAge = resolveSokkerAgeAtGameWeek(
@@ -322,6 +322,7 @@ function valueProjectedState(
     return {
       range,
       confidence: calibrated.confidence,
+      comparables: calibrated.comparableEstimate?.comparables ?? [],
       hasComparableEvidence: calibrated.comparableEstimate !== null
     };
   }
@@ -350,7 +351,8 @@ function applyProjectionStep(skills: SkillSet, step: DevelopmentProjectionStep):
     ...skills,
     [step.skill]: clampSkill(step.toLevel)
   };
-  for (const change of step.residualChanges ?? []) nextSkills[change.skill] = clampSkill(change.toLevel);
+  for (const change of step.residualChanges ?? [])
+    nextSkills[change.skill] = clampSkill(change.toLevel);
   return nextSkills;
 }
 

@@ -7,6 +7,7 @@ import type {
 } from "../playerDevelopment/index.js";
 import type { TalentEstimate } from "../training/types.js";
 import type {
+  MarketComparable,
   CalibratedPlayerMarketValueEstimate,
   FindMarketComparablesOptions,
   PlayerTransferRecord
@@ -38,6 +39,7 @@ export type FutureMarketValueReason =
   | { type: "projected_peak_value" };
 
 export interface FutureMarketValuePoint {
+  comparables?: MarketComparable[];
   step: number;
   gameWeek: number | null;
   estimatedDate: Date | null;

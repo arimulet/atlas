@@ -7,6 +7,7 @@ export * from "./club/types.js";
 export * from "./diagnostics/index.js";
 export * from "./economy/index.js";
 export * from "./marketPlanning/index.js";
+export * from "./marketValue/index.js";
 export * from "./squadPlanning/index.js";
 export * from "./youthAcademyPlanning/index.js";
 export * from "./youthDecisionEngine/index.js";

@@ -11,11 +11,17 @@ import type {
   WeeklyTrainingReport
 } from "@atlas/domain";
 export type { 
+  SquadPlayerPlanningSummary,
   YouthDecisionPlanning,
   YouthMatchPerformancesDto,
   YouthPlayerMatchPerformanceDto,
   YouthPlayerMatchRating
 } from "@atlas/application";
+
+export interface MarketValueData {
+  players: TrainingPageData["players"];
+  assessment: SquadPlanningData;
+}
 
 export type { SquadRole } from "@atlas/domain";
 
@@ -281,6 +287,7 @@ export interface TrainingPagePlayer {
     advanced: boolean;
   };
   value?: number | null;
+  wage?: number | null;
   valueChange?: number | null;
   latestReport?: TrainingReport | null;
   talentEstimate?: TalentEstimate | null;

@@ -1,0 +1,75 @@
+.atlas .atlas-market-value__table {
+  min-width: 680px;
+  th,
+  td {
+    font-size: 0.7rem;
+  }
+  col.is-player {
+    width: 30%;
+  }
+  col.is-age {
+    width: 5%;
+  }
+  col.is-valuation {
+    width: 30%;
+  }
+  thead th {
+    text-align: center;
+  }
+  thead th:first-child {
+    text-align: left;
+  }
+  .atlas-market-value__group {
+    border-left: 1px solid var(--atlas-border);
+  }
+}
+
+.atlas .atlas-market-value__range {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+  strong {
+    color: var(--atlas-text);
+    font-size: inherit;
+  }
+  small {
+    color: var(--atlas-text-muted);
+    font-size: 0.85em;
+    font-weight: normal;
+  }
+}
+
+.atlas .atlas-market-value .atlas-training-table-wrap {
+  overflow-x: auto;
+}
+.atlas .atlas-market-value .atlas-training-position-section__header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.atlas .atlas-market-value__comparables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  section {
+    min-width: 0;
+    overflow-x: auto;
+  }
+  table {
+    min-width: 0;
+    table-layout: auto;
+  }
+}
+@media (max-width: 700px) {
+  .atlas .atlas-market-value__table {
+    th,
+    td {
+      font-size: 0.62rem;
+    }
+  }
+  .atlas .atlas-market-value__comparables {
+    grid-template-columns: 1fr;
+  }
+}

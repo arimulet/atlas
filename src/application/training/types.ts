@@ -28,6 +28,7 @@ export interface TrainingPagePlayer {
   skills?: PersistedPlayerSnapshot["skills"];
   training: PersistedPlayerSnapshot["training"];
   value: number;
+  wage: number | null;
   valueChange: number | null;
   latestReport: PersistedPlayerTrainingWeek | null;
   talentEstimate: TalentEstimate | null;

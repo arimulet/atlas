@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { SquadDepthPlayer, SquadRole } from "@atlas/domain";
+import type { SquadRole } from "@atlas/domain";
+import type { SquadPlayerPlanningSummary } from "@/app/types";
 import { DevelopmentObjectiveIcon } from "./DevelopmentObjectiveIcon";
 import {
   describeManualRoleConflict,
@@ -16,7 +17,7 @@ export interface SquadPlanningRoleControlProps {
   onSaveSquadRole: (playerId: string, role: SquadRole | null) => Promise<void>;
   playerId: string;
   playerName: string;
-  planningPlayer: SquadDepthPlayer | null;
+  planningPlayer: SquadPlayerPlanningSummary | null;
 }
 
 export function SquadPlanningRoleControl({

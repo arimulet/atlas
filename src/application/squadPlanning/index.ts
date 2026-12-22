@@ -4,6 +4,7 @@ import {
   MongoPlayerRepository,
   MongoTrainingWeekRepository,
   type PersistedClub,
+  type PersistedPlayer,
   type PersistedSnapshot,
   type PersistedPlayerSnapshot,
   type PersistedPlayerDevelopmentOverride,
@@ -14,6 +15,7 @@ import {
   MongoCountryRepository
 } from "@atlas/database";
 import { invalidateYouthDecisionPlanningCache } from "../youthDecisionEngine/index.js";
+import { invalidateTrainingCache } from "../training/cache.js";
 import {
   assessSquad,
   assessSquadRole,
@@ -51,7 +53,12 @@ import {
 import { createTrainingWeek, type PlayerSkills, type PlayerSkillsChange } from "@atlas/domain";
 import type { ClubId } from "../types.js";
 import { invalidateFinancialAssessmentCache } from "../financialStrategy/cache-version.js";
-import { measureActionQueue, measureActionQueueSync, recordActionQueueCache, recordActionQueueCount } from "../action-queue-timing.js";
+import {
+  measureActionQueue,
+  measureActionQueueSync,
+  recordActionQueueCache,
+  recordActionQueueCount
+} from "../action-queue-timing.js";
 import type { SquadAssessmentData } from "./types.js";
 
 export type {
@@ -100,7 +107,9 @@ export interface SquadAssessmentOptions {
   club?: PersistedClub;
   snapshots?: PersistedSnapshot[];
   trainingWeeks?: PersistedPlayerTrainingWeek[];
+  persistedPlayers?: PersistedPlayer[];
   playerId?: number;
+  includeMarketValues?: boolean;
   marketPlayerMaxAge?: number;
   includeMarketComparisons?: boolean;
   trainingHistories?: Map<number, TrainingHistory>;
@@ -114,7 +123,9 @@ export async function getPlayerPlanningRole(clubId: ClubId, playerId: number) {
   const club = await clubRepository.findById(clubId.toString());
   if (!club) throw new Error(`Club not found: ${clubId}`);
   const [snapshot, weeks, override, assignment] = await Promise.all([
-    snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 1).then(snapshots => snapshots[0] ?? null),
+    snapshotRepository
+      .findLatestNByPlayer(club.clubId, playerId, 1)
+      .then((snapshots) => snapshots[0] ?? null),
     trainingWeekRepository.listByPlayer(club.clubId, playerId),
     playerRepository.findDevelopmentOverride({ clubId: club.clubId, playerId }),
     playerRepository.findSquadRole({ clubId: club.clubId, playerId })
@@ -122,7 +133,16 @@ export async function getPlayerPlanningRole(clubId: ClubId, playerId: number) {
   const player = snapshot?.players.find((item) => item.playerId === playerId);
   if (!snapshot || !player) return null;
   const history = buildTrainingHistories(weeks).get(playerId) ?? null;
-  return assessSquadRole(buildPlayerContext(player, history, override, assignment, resolveEffectiveSnapshotGameWeek(snapshot), snapshot.snapshotDate));
+  return assessSquadRole(
+    buildPlayerContext(
+      player,
+      history,
+      override,
+      assignment,
+      resolveEffectiveSnapshotGameWeek(snapshot),
+      snapshot.snapshotDate
+    )
+  );
 }
 
 export function invalidateSquadAssessmentCache(clubId?: ClubId): void {
@@ -138,14 +158,18 @@ export async function getSquadAssessment(
   clubId: ClubId,
   options?: SquadAssessmentOptions
 ): Promise<SquadAssessmentData> {
-  const cacheKey = options?.playerId === undefined ? String(clubId) : `${clubId}:${options.playerId}`;
+  const includeMarketValues = options?.includeMarketValues !== false;
+  const baseCacheKey =
+    options?.playerId === undefined ? String(clubId) : `${clubId}:${options.playerId}`;
+  const cacheKey = includeMarketValues ? baseCacheKey : `${baseCacheKey}:no-market`;
   const now = Date.now();
   const hasCustomOptions = Boolean(
     options?.snapshots ||
-      options?.trainingWeeks ||
-      options?.trainingHistories ||
-      options?.marketPlayerMaxAge !== undefined ||
-      options?.includeMarketComparisons === false
+    options?.trainingWeeks ||
+    options?.trainingHistories ||
+    options?.persistedPlayers ||
+    options?.marketPlayerMaxAge !== undefined ||
+    options?.includeMarketComparisons === false
   );
 
   if (!hasCustomOptions) {
@@ -163,7 +187,9 @@ export async function getSquadAssessment(
   }
 
   recordActionQueueCache("squad", "miss");
-  const computePromise = measureActionQueue("squad_compute", () => computeSquadAssessment(clubId, options))
+  const computePromise = measureActionQueue("squad_compute", () =>
+    computeSquadAssessment(clubId, options)
+  )
     .then((result) => {
       if (!hasCustomOptions && inFlightSquadAssessments.get(cacheKey) === computePromise) {
         squadAssessmentCache.set(cacheKey, { data: result, timestamp: Date.now() });
@@ -187,29 +213,82 @@ async function computeSquadAssessment(
   clubId: ClubId,
   options?: SquadAssessmentOptions
 ): Promise<SquadAssessmentData> {
-  const club = options?.club ?? (await measureActionQueue("squad_club", () => clubRepository.findById(clubId.toString())));
+  const club =
+    options?.club ??
+    (await measureActionQueue("squad_club", () => clubRepository.findById(clubId.toString())));
   if (!club) throw new Error(`Club not found: ${clubId}`);
 
   const countryRepo = new MongoCountryRepository();
 
-  const [latestSnapshot, trainingWeeks, assignments, rawOverrides, allCountries, rawTransfers] = await Promise.all([
-    options?.snapshots
-      ? Promise.resolve(options.snapshots.at(-1) ?? null)
-      : options?.playerId === undefined
-        ? measureActionQueue("squad_snapshot", () => snapshotRepository.findLatestByClub(club.clubId))
-        : snapshotRepository.findLatestNByPlayer(club.clubId, options.playerId, 1).then(snapshots => snapshots[0] ?? null),
-    options?.trainingWeeks ?? (options?.playerId === undefined
-      ? measureActionQueue("training_weeks", () => trainingWeekRepository.listByClub(club.clubId))
-      : trainingWeekRepository.listByPlayer(club.clubId, options.playerId)),
-    options?.playerId === undefined
-      ? playerRepository.listSquadRoles(club.clubId)
-      : playerRepository.findSquadRole({ clubId: club.clubId, playerId: options.playerId }).then(role => role ? [role] : []),
-    options?.playerId === undefined
-      ? playerRepository.listDevelopmentOverrides(club.clubId)
-      : playerRepository.findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId }).then(override => override ? [override] : []),
-    countryRepo.getAll(),
-    measureActionQueue("market_transfers", () => findFinalMarketTransfersUpToDate(new Date()))
-  ]);
+  const [latestSnapshot, trainingWeeks, assignments, rawOverrides, allCountries, rawTransfers] =
+    await Promise.all([
+      options?.snapshots
+        ? Promise.resolve(options.snapshots.at(-1) ?? null)
+        : options?.playerId === undefined
+          ? measureActionQueue("squad_snapshot", () =>
+              snapshotRepository.findLatestByClub(club.clubId)
+            )
+          : snapshotRepository
+              .findLatestNByPlayer(club.clubId, options.playerId, 1)
+              .then((snapshots) => snapshots[0] ?? null),
+      options?.trainingWeeks ??
+        (options?.playerId === undefined
+          ? measureActionQueue("training_weeks", () =>
+              trainingWeekRepository.listByClub(club.clubId)
+            )
+          : trainingWeekRepository.listByPlayer(club.clubId, options.playerId)),
+      options?.persistedPlayers
+        ? Promise.resolve(
+            options.persistedPlayers
+              .filter(
+                (player): player is PersistedPlayer & { role: NonNullable<PersistedPlayer["role"]> } =>
+                  Boolean(player.role) &&
+                  (options.playerId === undefined || player.playerId === options.playerId)
+              )
+              .map((player) => ({
+                id: player.id,
+                playerId: player.playerId,
+                clubId: player.clubId,
+                role: player.role,
+                source: "manual" as const
+              }))
+          )
+        : options?.playerId === undefined
+          ? playerRepository.listSquadRoles(club.clubId)
+          : playerRepository
+              .findSquadRole({ clubId: club.clubId, playerId: options.playerId })
+              .then((role) => (role ? [role] : [])),
+      options?.persistedPlayers
+        ? Promise.resolve(
+            options.persistedPlayers
+              .filter(
+                (
+                  player
+                ): player is PersistedPlayer & {
+                  development: NonNullable<PersistedPlayer["development"]>;
+                } =>
+                  Boolean(player.development) &&
+                  (options.playerId === undefined || player.playerId === options.playerId)
+              )
+              .map((player) => ({
+                id: player.id,
+                playerId: player.playerId,
+                clubId: player.clubId,
+                profile: player.development.profile,
+                objective: player.development.objective ?? "sportive",
+                targetLevels: player.development.targetLevels
+              }))
+          )
+        : options?.playerId === undefined
+          ? playerRepository.listDevelopmentOverrides(club.clubId)
+          : playerRepository
+              .findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId })
+              .then((override) => (override ? [override] : [])),
+      options?.includeMarketValues === false ? Promise.resolve([]) : countryRepo.getAll(),
+      options?.includeMarketValues === false
+        ? Promise.resolve([])
+        : measureActionQueue("market_transfers", () => findFinalMarketTransfersUpToDate(new Date()))
+    ]);
   recordActionQueueCount("trainingWeeks", trainingWeeks.length);
   recordActionQueueCount("transfers", rawTransfers.length);
   const latest = latestSnapshot;
@@ -228,39 +307,48 @@ async function computeSquadAssessment(
   const assignmentsByPlayer = new Map(
     assignments.map((assignment) => [assignment.playerId, assignment])
   );
-  const overrides = new Map(
-    rawOverrides.map((override) => [override.playerId, override])
-  );
+  const overrides = new Map(rawOverrides.map((override) => [override.playerId, override]));
   const effectiveGameWeek = resolveEffectiveSnapshotGameWeek(latest);
-  const contexts = latest.players.filter((player) => options?.playerId === undefined || player.playerId === options.playerId).map((player) =>
-    buildPlayerContext(
-      player,
-      histories.get(player.playerId) ?? null,
-      overrides.get(player.playerId) ?? null,
-      assignmentsByPlayer.get(player.playerId) ?? null,
-      effectiveGameWeek,
-      latest.snapshotDate
-    )
-  );
+  const contexts = latest.players
+    .filter((player) => options?.playerId === undefined || player.playerId === options.playerId)
+    .map((player) =>
+      buildPlayerContext(
+        player,
+        histories.get(player.playerId) ?? null,
+        overrides.get(player.playerId) ?? null,
+        assignmentsByPlayer.get(player.playerId) ?? null,
+        effectiveGameWeek,
+        latest.snapshotDate
+      )
+    );
 
-  const clubCountry = allCountries.find(c => c.currencyName === club.currency || c.countryId === club.country);
+  const clubCountry = allCountries.find(
+    (c) => c.currencyName === club.currency || c.countryId === club.country
+  );
   const currencyRate = clubCountry?.currencyRate ?? 1;
   const currencyName = clubCountry?.currencyName ?? club.currency;
 
-  const mappedTransfers = rawTransfers.map(t => mapMarketTransferToRecord(t, currencyName, currencyRate));
+  const mappedTransfers = rawTransfers.map((t) =>
+    mapMarketTransferToRecord(t, currencyName, currencyRate)
+  );
 
   const assessment = assessSquad(contexts);
   const contextByPlayer = new Map(contexts.map((context) => [context.playerId, context]));
   const marketPlayerMaxAge = options?.marketPlayerMaxAge;
-  const marketContexts = marketPlayerMaxAge === undefined
-    ? contexts
-    : contexts.filter((context) => context.age !== null && context.age <= marketPlayerMaxAge);
-  const marketValues = measureActionQueueSync("market_values", () => createMarketValues(
-    marketContexts,
-    mappedTransfers,
-    effectiveGameWeek,
-    options?.includeMarketComparisons !== false
-  ));
+  const marketContexts =
+    options?.includeMarketValues === false
+      ? []
+      : marketPlayerMaxAge === undefined
+        ? contexts
+        : contexts.filter((context) => context.age !== null && context.age <= marketPlayerMaxAge);
+  const marketValues = measureActionQueueSync("market_values", () =>
+    createMarketValues(
+      marketContexts,
+      mappedTransfers,
+      effectiveGameWeek,
+      options?.includeMarketComparisons !== false
+    )
+  );
   const depthPlayers: SquadDepthPlayer[] = assessment.players.map((playerAssessment) => {
     const context = contextByPlayer.get(playerAssessment.playerId);
     const marketValue = marketValues.get(playerAssessment.playerId);
@@ -273,7 +361,7 @@ async function computeSquadAssessment(
       sokkerValue: context?.sokkerValue ?? null,
       developmentPlan: context?.developmentPlan ?? null,
       configuredDevelopmentObjective: overrides.has(playerAssessment.playerId)
-        ? overrides.get(playerAssessment.playerId)?.objective ?? "sportive"
+        ? (overrides.get(playerAssessment.playerId)?.objective ?? "sportive")
         : null,
       trainingPath: context?.trainingPath ?? null,
       developmentTarget: context?.developmentTarget ?? null,
@@ -336,13 +424,17 @@ export interface SquadPlanningBundleData {
 
 export async function getSquadPlanningBundle(clubId: ClubId): Promise<SquadPlanningBundleData> {
   const assessment = await getSquadAssessment(clubId);
-  const depth = measureActionQueueSync("squad_depth", () => analyzeSquadDepth(assessment.depthPlayers, {
-    currentGameWeek: assessment.currentGameWeek
-  }));
-  const recommendations = measureActionQueueSync("squad_recommendations", () => generateSquadPlanningRecommendations({
-    depthAnalysis: depth,
-    players: assessment.depthPlayers
-  }));
+  const depth = measureActionQueueSync("squad_depth", () =>
+    analyzeSquadDepth(assessment.depthPlayers, {
+      currentGameWeek: assessment.currentGameWeek
+    })
+  );
+  const recommendations = measureActionQueueSync("squad_recommendations", () =>
+    generateSquadPlanningRecommendations({
+      depthAnalysis: depth,
+      players: assessment.depthPlayers
+    })
+  );
   return { assessment, depth, recommendations };
 }
 
@@ -372,24 +464,33 @@ export async function getSquadRoleAssignment(input: {
 export async function saveSquadRoleAssignment(
   input: Omit<SaveSquadRoleAssignmentInput, "clubId"> & { clubId: ClubId }
 ): Promise<PersistedSquadRoleAssignment> {
+  const numericClubId = await resolveNumericClubId(input.clubId);
   invalidateSquadAssessmentCache(input.clubId);
   invalidateYouthDecisionPlanningCache(input.clubId);
-  return playerRepository.saveSquadRole({
+  invalidateTrainingCache(input.clubId);
+  invalidateTrainingCache(numericClubId);
+  const result = await playerRepository.saveSquadRole({
     ...input,
-    clubId: await resolveNumericClubId(input.clubId)
+    clubId: numericClubId
   });
+  invalidateTrainingCache();
+  return result;
 }
 
 export async function resetSquadRoleAssignment(input: {
   playerId: number;
   clubId: ClubId;
 }): Promise<void> {
+  const numericClubId = await resolveNumericClubId(input.clubId);
   invalidateSquadAssessmentCache(input.clubId);
   invalidateYouthDecisionPlanningCache(input.clubId);
+  invalidateTrainingCache(input.clubId);
+  invalidateTrainingCache(numericClubId);
   await playerRepository.deleteSquadRole({
     ...input,
-    clubId: await resolveNumericClubId(input.clubId)
+    clubId: numericClubId
   });
+  invalidateTrainingCache();
 }
 
 async function resolveNumericClubId(clubId: ClubId): Promise<number> {
@@ -425,8 +526,7 @@ function buildPlayerContext(
     profile: developmentOverride?.profile,
     objective: developmentOverride?.objective,
     targetLevels:
-      developmentOverride?.targetLevels &&
-      Object.keys(developmentOverride.targetLevels).length > 0
+      developmentOverride?.targetLevels && Object.keys(developmentOverride.targetLevels).length > 0
         ? developmentOverride.targetLevels
         : undefined
   };
@@ -435,7 +535,13 @@ function buildPlayerContext(
   const validLatestTraining = history?.weeks
     .slice()
     .reverse()
-    .find((w) => (currentGameWeek === null || w.week <= currentGameWeek) && w.kind !== "missing" && typeof w.intensity === "number" && w.intensity > 0);
+    .find(
+      (w) =>
+        (currentGameWeek === null || w.week <= currentGameWeek) &&
+        w.kind !== "missing" &&
+        typeof w.intensity === "number" &&
+        w.intensity > 0
+    );
   const latestTraining = validLatestTraining ?? history?.weeks.at(-1);
   const currentTrainingProgress = estimateCurrentTrainingProgress(
     history,
@@ -444,24 +550,33 @@ function buildPlayerContext(
     currentGameWeek
   );
   const talentValue = talent?.value ?? 1;
-  const intensity = latestTraining?.intensity && latestTraining.intensity > 0
-    ? latestTraining.intensity
-    : 100;
-  const referenceWeeklyPoints = calculateProjectedWeeklyTrainingPoints({ talent: talentValue, intensity, trainingKind: "advanced" });
-  const historicalProgress = currentGameWeek === null ? {} : estimateHistoricalSkillProgress({
-    history,
-    currentGameWeek,
-    allowKeeperResidual: developmentPlayer.formation === "GK",
-    weeklyDirectPoints: (week) => calculateProjectedWeeklyTrainingPoints({
-      talent: talentValue,
-      intensity: week.intensity,
-      trainingKind: week.kind === "advanced" ? "advanced" : "formation"
-    }),
-    weeklyReferencePoints: (week) => calculateProjectedWeeklyTrainingPoints({
-      talent: talentValue,
-      intensity: week.intensity, trainingKind: "advanced"
-    })
+  const intensity =
+    latestTraining?.intensity && latestTraining.intensity > 0 ? latestTraining.intensity : 100;
+  const referenceWeeklyPoints = calculateProjectedWeeklyTrainingPoints({
+    talent: talentValue,
+    intensity,
+    trainingKind: "advanced"
   });
+  const historicalProgress =
+    currentGameWeek === null
+      ? {}
+      : estimateHistoricalSkillProgress({
+          history,
+          currentGameWeek,
+          allowKeeperResidual: developmentPlayer.formation === "GK",
+          weeklyDirectPoints: (week) =>
+            calculateProjectedWeeklyTrainingPoints({
+              talent: talentValue,
+              intensity: week.intensity,
+              trainingKind: week.kind === "advanced" ? "advanced" : "formation"
+            }),
+          weeklyReferencePoints: (week) =>
+            calculateProjectedWeeklyTrainingPoints({
+              talent: talentValue,
+              intensity: week.intensity,
+              trainingKind: "advanced"
+            })
+        });
   const trainingPath = generatePlayerTrainingPath({
     player: { ...developmentPlayer, age: player.age ?? 16 },
     target: plan.target,
@@ -470,7 +585,8 @@ function buildPlayerContext(
     trainingHistory: history ? [history] : undefined,
     expectedWeeklyTrainingPoints: calculateProjectedWeeklyTrainingPoints({
       talent: talentValue,
-      intensity, trainingKind: player.training.advanced ? "advanced" : "formation"
+      intensity,
+      trainingKind: player.training.advanced ? "advanced" : "formation"
     }),
     residualTraining: { referenceWeeklyPoints, progress: historicalProgress }
   });
@@ -552,8 +668,7 @@ function createMarketValues(
       // A partial market projection must not hide the current player valuation.
     }
 
-    let trainingComparison: ReturnType<typeof compareAdvancedAndFormationMarketValue> | null =
-      null;
+    let trainingComparison: ReturnType<typeof compareAdvancedAndFormationMarketValue> | null = null;
     try {
       trainingComparison =
         includeComparisons && context.developmentPlan && context.trainingPath
@@ -570,12 +685,23 @@ function createMarketValues(
       context.projection?.assumptions.trainingKind === "advanced"
     ) {
       try {
-        formationContinuation = createMarketFormationContinuation(context, player, projection, current, transfers);
+        formationContinuation = createMarketFormationContinuation(
+          context,
+          player,
+          projection,
+          current,
+          transfers
+        );
       } catch {
         // The comparison is optional and must not hide the main trajectory.
       }
     }
-    values.set(context.playerId, { current, projection, trainingComparison, formationContinuation });
+    values.set(context.playerId, {
+      current,
+      projection,
+      trainingComparison,
+      formationContinuation
+    });
   }
 
   return values;
@@ -612,23 +738,28 @@ function createMarketFormationContinuation(
 ): MarketValueEntry["formationContinuation"] {
   const plan = context.developmentPlan;
   const projection = context.projection;
-  if (!plan || !projection || context.age === null || !context.trainingPath?.residualTraining) return null;
+  if (!plan || !projection || context.age === null || !context.trainingPath?.residualTraining)
+    return null;
 
   const afterStep = findFormationSwitchStep({
     currentAge: context.age,
     meetsCoreNow: meetsCoreSkillStandard(context, plan.target.profile),
     points: advanced.points.map((point) => ({
       step: point.step,
-      age: point.gameWeek === null
-        ? point.estimatedAge
-        : context.age! + getSokkerSeason(point.gameWeek) - getSokkerSeason(projection.generatedAtGameWeek),
+      age:
+        point.gameWeek === null
+          ? point.estimatedAge
+          : context.age! +
+            getSokkerSeason(point.gameWeek) -
+            getSokkerSeason(projection.generatedAtGameWeek),
       meetsCore: meetsCoreSkillStandard({ ...context, skills: point.skills }, plan.target.profile)
     }))
   });
   if (afterStep === null) return null;
   const anchor = advanced.points.find((point) => point.step === afterStep);
   const anchorWeeks = afterStep === 0 ? 0 : anchor?.cumulativeTrainingWeeks;
-  const anchorValue = afterStep === 0 ? current.calibratedValue.expected : anchor?.marketValue?.expected;
+  const anchorValue =
+    afterStep === 0 ? current.calibratedValue.expected : anchor?.marketValue?.expected;
   if (anchorWeeks == null || anchorValue == null) return { afterStep, points: [] };
   const switchPoint = { step: afterStep, value: anchorValue };
   const scenario = createScenarioProjection(context, "formation", afterStep);
@@ -638,8 +769,13 @@ function createMarketFormationContinuation(
     return { afterStep, points: [switchPoint] };
   }
   const branch = projectPlayerMarketValue({
-    player, developmentPlan: plan, path: scenario.path, projection: scenario.projection,
-    currentMarketValue: current, talent: context.talent ?? null, transfers
+    player,
+    developmentPlan: plan,
+    path: scenario.path,
+    projection: scenario.projection,
+    currentMarketValue: current,
+    talent: context.talent ?? null,
+    transfers
   });
   const continuation = branch.points.flatMap((point) =>
     point.step > afterStep && point.cumulativeTrainingWeeks !== null && point.marketValue
@@ -749,7 +885,8 @@ function createMarketTrainingComparison(
       formation: formationInput,
       fixedHorizonWeeks: PLAYER_MARKET_VALUE_COMPARISON_HORIZON_WEEKS
     });
-  } catch (error) { console.error("MarketValue error for player:", context.playerId, error);
+  } catch (error) {
+    console.error("MarketValue error for player:", context.playerId, error);
     return null;
   }
 }
@@ -758,7 +895,10 @@ function createScenarioProjection(
   context: SquadPlayerContext,
   trainingKind: "advanced" | "formation",
   formationAfterStep?: number
-): { path: ReturnType<typeof generatePlayerTrainingPath>; projection: ReturnType<typeof projectDevelopment> } | null {
+): {
+  path: ReturnType<typeof generatePlayerTrainingPath>;
+  projection: ReturnType<typeof projectDevelopment>;
+} | null {
   if (
     !context.developmentPlan ||
     !context.trainingPath ||
@@ -768,26 +908,31 @@ function createScenarioProjection(
     return null;
   try {
     const player = {
-        playerId: context.playerId,
-        age: context.age,
-        skills: context.skills,
-        formation: context.formation ?? null,
-        observedPosition: context.observedPosition ?? null
+      playerId: context.playerId,
+      age: context.age,
+      skills: context.skills,
+      formation: context.formation ?? null,
+      observedPosition: context.observedPosition ?? null
     };
     const intensity = context.projection.assumptions.expectedIntensity;
     const expectedWeeklyTrainingPoints = calculateProjectedWeeklyTrainingPoints({
       talent: context.talent?.value ?? 1,
-      intensity, trainingKind
+      intensity,
+      trainingKind
     });
     const path = generatePlayerTrainingPath({
-      player, target: context.developmentPlan.target, talent: context.talent,
-      expectedWeeklyTrainingPoints: formationAfterStep === undefined
-        ? expectedWeeklyTrainingPoints
-        : context.trainingPath.residualTraining?.referenceWeeklyPoints,
+      player,
+      target: context.developmentPlan.target,
+      talent: context.talent,
+      expectedWeeklyTrainingPoints:
+        formationAfterStep === undefined
+          ? expectedWeeklyTrainingPoints
+          : context.trainingPath.residualTraining?.referenceWeeklyPoints,
       residualTraining: context.trainingPath.residualTraining,
-      formationContinuation: formationAfterStep === undefined
-        ? undefined
-        : { afterStep: formationAfterStep, weeklyPoints: expectedWeeklyTrainingPoints }
+      formationContinuation:
+        formationAfterStep === undefined
+          ? undefined
+          : { afterStep: formationAfterStep, weeklyPoints: expectedWeeklyTrainingPoints }
     });
     const projection = projectDevelopment({
       player,
@@ -804,7 +949,8 @@ function createScenarioProjection(
       }
     });
     return { path, projection };
-  } catch (error) { console.error("MarketValue error for player:", context.playerId, error);
+  } catch (error) {
+    console.error("MarketValue error for player:", context.playerId, error);
     return null;
   }
 }
@@ -1086,6 +1232,7 @@ function mapMarketTransferToRecord(
 ): import("@atlas/domain").PlayerTransferRecord {
   const transferRate = currencyRate > 1 ? currencyRate : 4;
   return {
+    playerName: transfer.name,
     transferId: transfer.transferKey,
     playerId: transfer.playerId,
     transferDate: transfer.transferDate,

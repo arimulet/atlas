@@ -4,7 +4,7 @@ import { getEffectiveClubId, handleApiError, jsonResponse } from "@/lib/api-help
 export async function GET() {
   try {
     const clubId = await getEffectiveClubId();
-    const data = await getSquadAssessment(clubId);
+    const data = await getSquadAssessment(clubId, { includeMarketValues: false });
     return jsonResponse(data);
   } catch (error) {
     return handleApiError(error);
