@@ -5,6 +5,26 @@ import type { TrainingPageData } from "@atlas/web/app/types";
 import { TrainingPlayerTables } from "../TrainingPlayerTables";
 
 describe("TrainingPlayerTables", () => {
+  it("shows wages alongside player values in the squad table, including missing and zero wages", () => {
+    const players: TrainingPageData["players"] = [
+      { id: "1", playerId: 1, name: "Paid", age: 20, wage: 12345, value: 999999, training: { position: 1, advanced: false } },
+      { id: "2", playerId: 2, name: "Unknown", age: 20, training: { position: 1, advanced: false } },
+      { id: "3", playerId: 3, name: "Zero", age: 20, wage: 0, training: { position: 1, advanced: false } }
+    ];
+    const html = renderToStaticMarkup(
+      <TrainingPlayerTables showWage configuration={null} currency="USD" diagnostic={null}
+        history={[]} onSelectPlayer={vi.fn()} players={players} projectionSummaries={undefined}
+        recommendations={new Map()} />
+    );
+    expect(html).toContain(">Wage</th>");
+    expect(html).toContain(">Value</th>");
+    expect(html).toContain("12,345");
+    expect(html).toContain("999,999");
+    const values = [...html.matchAll(/atlas-training-table__numeric atlas-training-table__wage">([^<]*)/g)].map((match) => match[1]);
+    expect(values).toHaveLength(3);
+    expect(values).toContain("—");
+    expect(values.some((value) => value?.includes("0"))).toBe(true);
+  });
   it("shows pending planning without market values while rendering the player", () => {
     const players: TrainingPageData["players"] = [
       {

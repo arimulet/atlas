@@ -25,6 +25,8 @@ describe("Squad without market calculations", () => {
 
     expect(html).not.toContain("Calculating market values");
     expect(html).toContain("Loading squad");
+    expect(html).not.toContain("Training Configuration");
+    expect(html).not.toContain("Squad Overview");
     expect(html).not.toContain("0/0");
   });
 
