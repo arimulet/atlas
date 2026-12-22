@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { TrainingPageData } from "@atlas/web/app/types";
 import { formatTrainingPriority } from "@/app/formatters";
 import type { SquadProps } from "./types";
-import { createSquadMarketValueSummary } from "@/app/view-models/market-value-view-model";
 import {
   TRAINING_POSITIONS,
   type TrainingPositionCode
@@ -39,7 +38,8 @@ export function Squad({
   const hookIntelligence = useWeeklyTrainingIntelligence(
     externalIntelligence !== undefined ? null : (clubId ?? development?.clubId ?? null)
   );
-  const activeIntelligence = externalIntelligence !== undefined ? externalIntelligence : hookIntelligence.data;
+  const activeIntelligence =
+    externalIntelligence !== undefined ? externalIntelligence : hookIntelligence.data;
 
   const recommendations = useMemo(
     () =>
@@ -50,11 +50,6 @@ export function Squad({
         ])
       ),
     [activeIntelligence?.recommendations]
-  );
-
-  const marketSummary = createSquadMarketValueSummary(
-    squadPlanning?.assessment.depthPlayers ?? [],
-    currency
   );
 
   return (
@@ -71,7 +66,6 @@ export function Squad({
       </header>
 
       <div className="atlas-squad__overview">
-        <SquadMarketSummary status={squadPlanningStatus} summary={marketSummary} />
         <TrainingConfiguration configuration={training?.configuration ?? null} />
       </div>
 
@@ -104,58 +98,6 @@ export function Squad({
         onSelectPlayer={onSelectPlayer}
         players={training?.players ?? []}
       />
-    </div>
-  );
-}
-
-function SquadMarketSummary({
-  status,
-  summary
-}: {
-  status: SquadProps["squadPlanningStatus"];
-  summary: ReturnType<typeof createSquadMarketValueSummary>;
-}) {
-  return (
-    <section
-      className="atlas-squad-panel atlas-squad-market-summary"
-      aria-labelledby="squad-market-title"
-    >
-      <div className="atlas-squad-market-summary__heading">
-        <div>
-          <p className="atlas-squad-market-summary__eyebrow">Market Value</p>
-          <h2 id="squad-market-title" className="atlas-squad-panel__title atlas-section-title">
-            Squad asset overview
-          </h2>
-        </div>
-        {status === "ready" ? <span>
-          {summary.coverage.valued}/{summary.coverage.total} players valued
-        </span> : null}
-      </div>
-      {status === "loading" || status === "idle" ? (
-        <p role="status">Calculating market values…</p>
-      ) : status === "error" ? (
-        <p role="alert">Unable to load market values.</p>
-      ) : <div className="atlas-squad-market-summary__metrics">
-        <SummaryMetric label="Current squad value" value={summary.currentTotal.label} />
-        <SummaryMetric label="Projected at targets" value={summary.projectedTotal.label} />
-        <SummaryMetric
-          label="Potential value creation"
-          value={summary.potentialValueCreation.label}
-        />
-        <SummaryMetric
-          label="Comparable-backed"
-          value={`${summary.coverage.comparableBacked} players`}
-        />
-      </div>}
-    </section>
-  );
-}
-
-function SummaryMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="atlas-squad-market-summary__metric">
-      <span>{label}</span>
-      <strong>{value}</strong>
     </div>
   );
 }

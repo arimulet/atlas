@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 export type MainViewId =
   | "insights"
   | "squad"
+  | "market-value"
   | "player-decisions"
   | "training"
   | "youth"
@@ -31,6 +32,7 @@ interface HistoryState {
 const mainPaths: Record<MainViewId, string> = {
   insights: "/insights",
   squad: "/squad",
+  "market-value": "/squad/market-value",
   "player-decisions": "/player-decisions",
   training: "/squad",
   youth: "/youth",

@@ -4,6 +4,7 @@ import {
   UserCog,
   GraduationCap,
   CircleDollarSign,
+  BadgeDollarSign,
   Activity,
   LineChart,
   Calculator,
@@ -25,6 +26,12 @@ const navigationGroups: NavigationGroup[] = [
         label: "First Team",
         icon: <Users size={ICON_SIZE} />,
         path: pathForMainView("squad")
+      },
+      {
+        id: "market-value",
+        label: "Market Value",
+        icon: <BadgeDollarSign size={ICON_SIZE} />,
+        path: pathForMainView("market-value")
       },
       {
         id: "youth",

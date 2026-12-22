@@ -12,6 +12,7 @@ export type TransferDataQuality = "complete" | "partial" | "weak";
 export type SalePriceType = "final_sale" | "unknown";
 
 export interface PlayerTransferRecord {
+  playerName?: string;
   transferId?: string;
   playerId?: number;
   transferDate: Date;
