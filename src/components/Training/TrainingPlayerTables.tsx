@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type {
   DashboardStatus,
-  SquadPlanningBundle,
+  SquadPlayerPlanningSummary,
   SquadRole,
   TrainingPageData,
   TrainingReport
@@ -61,7 +61,11 @@ interface TrainingPlayerTablesProps {
   players: TrainingPageData["players"];
   projectionSummaries: TrainingProps["projectionSummaries"];
   recommendations: ReadonlyMap<string, string>;
-  squadPlanning?: Pick<SquadPlanningBundle, "assessment"> | null;
+  squadPlanning?: {
+    assessment: {
+      depthPlayers: readonly SquadPlayerPlanningSummary[];
+    };
+  } | null;
   squadPlanningStatus?: DashboardStatus;
   onSaveSquadRole?: (playerId: string, role: SquadRole | null) => Promise<void>;
 }
@@ -147,7 +151,11 @@ interface TrainingPositionTableProps {
   players: TrainingPlayerRow[];
   position: TrainingPositionCode;
   recommendations: ReadonlyMap<string, string>;
-  squadPlanning?: Pick<SquadPlanningBundle, "assessment"> | null;
+  squadPlanning?: {
+    assessment: {
+      depthPlayers: readonly SquadPlayerPlanningSummary[];
+    };
+  } | null;
   squadPlanningStatus?: DashboardStatus;
 }
 
@@ -261,7 +269,11 @@ interface TrainingPlayerRowsProps {
   player: TrainingPlayerRow;
   position: TrainingPositionCode;
   sourcePlayer: TrainingPageData["players"][number] | null;
-  squadPlanning?: Pick<SquadPlanningBundle, "assessment"> | null;
+  squadPlanning?: {
+    assessment: {
+      depthPlayers: readonly SquadPlayerPlanningSummary[];
+    };
+  } | null;
   squadPlanningStatus?: DashboardStatus;
 }
 

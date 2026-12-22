@@ -32,6 +32,7 @@ import {
   type PlayerSkills,
   type PlayerSkillsChange,
   type SkillTrainingCostSkill,
+  type SquadDepthPlayer,
   type TalentEstimate
 } from "@atlas/domain";
 import type {
@@ -45,8 +46,34 @@ import type {
 } from "@atlas/domain";
 import type { ClubId } from "../types.js";
 import { getPlayerDevelopmentFromLoadedData } from "../playerDevelopment/index.js";
+import { getSquadAssessment } from "../squadPlanning/index.js";
 import type { PlayerTrainingWeekDto } from "../importer/types.js";
 import type { TrainingPageData, WeeklyTrainingIntelligence } from "./types.js";
+import {
+  getSquadPlayersGeneration,
+  inFlightSquadPlayers,
+  inFlightTrainingIntelligence,
+  inFlightTrainingPageData,
+  invalidateTrainingCache,
+  squadPlayersCache,
+  TRAINING_CACHE_TTL_MS,
+  trainingIntelligenceCache,
+  trainingPageDataCache
+} from "./cache.js";
+
+export { invalidateTrainingCache };
+
+export type SquadPlayerPlanningSummary = Pick<
+  SquadDepthPlayer,
+  | "playerId"
+  | "role"
+  | "automaticRole"
+  | "manualRole"
+  | "lifecycle"
+  | "configuredDevelopmentObjective"
+  | "currentContributionScore"
+  | "futureContributionScore"
+>;
 
 const clubRepository = new MongoClubRepository();
 const juniorRepository = new MongoJuniorRepository();
@@ -197,33 +224,7 @@ const DOMAIN_PLAYER_SKILLS: readonly PlayerSkill[] = [
 ];
 const DEFAULT_TRIAL_ADVANCED_PROJECTED_INTENSITY = 100;
 
-const inFlightTrainingPageData = new Map<string, Promise<TrainingPageData>>();
-const trainingPageDataCache = new Map<string, { data: TrainingPageData; timestamp: number }>();
-const inFlightTrainingIntelligence = new Map<string, Promise<WeeklyTrainingIntelligence>>();
-const trainingIntelligenceCache = new Map<string, { data: WeeklyTrainingIntelligence; timestamp: number }>();
-const TRAINING_CACHE_TTL_MS = 60_000;
-const squadPlayersCache = new Map<string, { data: Awaited<ReturnType<typeof loadSquadPlayersData>>; timestamp: number }>();
-const inFlightSquadPlayers = new Map<string, Promise<Awaited<ReturnType<typeof loadSquadPlayersData>>>>();
-let squadPlayersGeneration = 0;
-
-export function invalidateTrainingCache(clubId?: ClubId): void {
-  squadPlayersGeneration++;
-  if (clubId) {
-    squadPlayersCache.delete(String(clubId));
-    inFlightSquadPlayers.delete(String(clubId));
-  } else {
-    squadPlayersCache.clear();
-    inFlightSquadPlayers.clear();
-  }
-  if (clubId) {
-    const key = String(clubId);
-    trainingPageDataCache.delete(key);
-    trainingIntelligenceCache.delete(key);
-  } else {
-    trainingPageDataCache.clear();
-    trainingIntelligenceCache.clear();
-  }
-}
+// Caches and invalidation are managed in ./cache.ts
 
 function buildTrainingPageFromLoadedData(
   club: PersistedClub, snapshots: PersistedSnapshot[], history: PersistedPlayerTrainingWeek[], persistedPlayers: PersistedPlayer[]
@@ -324,18 +325,43 @@ async function loadSquadPlayersData(clubId: ClubId) {
   } catch (error) {
     console.error("Failed to calculate squad training recommendations", error);
   }
-  return { training, development: { ...development, trainingRecommendations: recommendations } };
+  const trainingHistories = new Map(histories.map((entry) => [entry.playerId, entry]));
+  const assessment = await getSquadAssessment(clubId, {
+    club,
+    snapshots,
+    trainingWeeks: history,
+    trainingHistories,
+    persistedPlayers: players,
+    includeMarketValues: false
+  });
+  const planning: SquadPlayerPlanningSummary[] = assessment.depthPlayers.map((player) => ({
+    playerId: player.playerId,
+    role: player.role,
+    automaticRole: player.automaticRole,
+    manualRole: player.manualRole,
+    lifecycle: player.lifecycle,
+    configuredDevelopmentObjective: player.configuredDevelopmentObjective,
+    currentContributionScore: player.currentContributionScore,
+    futureContributionScore: player.futureContributionScore
+  }));
+  return { training, development: { ...development, trainingRecommendations: recommendations }, planning };
 }
 
-export async function getSquadPlayersData(clubId: ClubId) {
+export async function getSquadPlayersData(
+  clubId: ClubId
+): Promise<Awaited<ReturnType<typeof loadSquadPlayersData>>> {
   const key = String(clubId);
   const cached = squadPlayersCache.get(key);
-  if (cached && Date.now() - cached.timestamp < TRAINING_CACHE_TTL_MS) return cached.data;
+  if (cached && Date.now() - cached.timestamp < TRAINING_CACHE_TTL_MS) {
+    return cached.data as Awaited<ReturnType<typeof loadSquadPlayersData>>;
+  }
   const existing = inFlightSquadPlayers.get(key);
-  if (existing) return existing;
-  const generation = squadPlayersGeneration;
+  if (existing) {
+    return existing as Promise<Awaited<ReturnType<typeof loadSquadPlayersData>>>;
+  }
+  const generation = getSquadPlayersGeneration();
   const pending = loadSquadPlayersData(clubId).then((data) => {
-    if (generation === squadPlayersGeneration && data.development.trainingRecommendations !== null) {
+    if (generation === getSquadPlayersGeneration() && data.development.trainingRecommendations !== null) {
       squadPlayersCache.set(key, { data, timestamp: Date.now() });
     }
     return data;

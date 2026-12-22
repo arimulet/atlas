@@ -13,6 +13,7 @@ import {
 } from "@atlas/domain";
 import { invalidateSquadAssessmentCache } from "../squadPlanning/index.js";
 import { invalidateYouthDecisionPlanningCache } from "../youthDecisionEngine/index.js";
+import { invalidateTrainingCache } from "../training/cache.js";
 
 export {
   createDevelopmentSimulationState,
@@ -81,12 +82,15 @@ export async function savePlayerDevelopmentTarget(
   invalidateSquadAssessmentCache(numericClubId);
   invalidateYouthDecisionPlanningCache(input.clubId);
   invalidateYouthDecisionPlanningCache(numericClubId);
+  invalidateTrainingCache(input.clubId);
+  invalidateTrainingCache(numericClubId);
   const result = await playerRepository.saveDevelopmentOverride({
     ...input,
     clubId: numericClubId
   });
   invalidateSquadAssessmentCache();
   invalidateYouthDecisionPlanningCache();
+  invalidateTrainingCache();
   return result;
 }
 
@@ -99,12 +103,15 @@ export async function resetPlayerDevelopmentTarget(input: {
   invalidateSquadAssessmentCache(numericClubId);
   invalidateYouthDecisionPlanningCache(input.clubId);
   invalidateYouthDecisionPlanningCache(numericClubId);
+  invalidateTrainingCache(input.clubId);
+  invalidateTrainingCache(numericClubId);
   await playerRepository.deleteDevelopmentOverride({
     ...input,
     clubId: numericClubId
   });
   invalidateSquadAssessmentCache();
   invalidateYouthDecisionPlanningCache();
+  invalidateTrainingCache();
 }
 
 async function resolveNumericClubId(clubId: ClubId): Promise<number> {

@@ -4,6 +4,7 @@ import {
   MongoPlayerRepository,
   MongoTrainingWeekRepository,
   type PersistedClub,
+  type PersistedPlayer,
   type PersistedSnapshot,
   type PersistedPlayerSnapshot,
   type PersistedPlayerDevelopmentOverride,
@@ -14,6 +15,7 @@ import {
   MongoCountryRepository
 } from "@atlas/database";
 import { invalidateYouthDecisionPlanningCache } from "../youthDecisionEngine/index.js";
+import { invalidateTrainingCache } from "../training/cache.js";
 import {
   assessSquad,
   assessSquadRole,
@@ -105,6 +107,7 @@ export interface SquadAssessmentOptions {
   club?: PersistedClub;
   snapshots?: PersistedSnapshot[];
   trainingWeeks?: PersistedPlayerTrainingWeek[];
+  persistedPlayers?: PersistedPlayer[];
   playerId?: number;
   includeMarketValues?: boolean;
   marketPlayerMaxAge?: number;
@@ -155,14 +158,16 @@ export async function getSquadAssessment(
   clubId: ClubId,
   options?: SquadAssessmentOptions
 ): Promise<SquadAssessmentData> {
-  const cacheKey =
+  const includeMarketValues = options?.includeMarketValues !== false;
+  const baseCacheKey =
     options?.playerId === undefined ? String(clubId) : `${clubId}:${options.playerId}`;
+  const cacheKey = includeMarketValues ? baseCacheKey : `${baseCacheKey}:no-market`;
   const now = Date.now();
   const hasCustomOptions = Boolean(
     options?.snapshots ||
     options?.trainingWeeks ||
     options?.trainingHistories ||
-    options?.includeMarketValues === false ||
+    options?.persistedPlayers ||
     options?.marketPlayerMaxAge !== undefined ||
     options?.includeMarketComparisons === false
   );
@@ -232,17 +237,54 @@ async function computeSquadAssessment(
               trainingWeekRepository.listByClub(club.clubId)
             )
           : trainingWeekRepository.listByPlayer(club.clubId, options.playerId)),
-      options?.playerId === undefined
-        ? playerRepository.listSquadRoles(club.clubId)
-        : playerRepository
-            .findSquadRole({ clubId: club.clubId, playerId: options.playerId })
-            .then((role) => (role ? [role] : [])),
-      options?.playerId === undefined
-        ? playerRepository.listDevelopmentOverrides(club.clubId)
-        : playerRepository
-            .findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId })
-            .then((override) => (override ? [override] : [])),
-      countryRepo.getAll(),
+      options?.persistedPlayers
+        ? Promise.resolve(
+            options.persistedPlayers
+              .filter(
+                (player): player is PersistedPlayer & { role: NonNullable<PersistedPlayer["role"]> } =>
+                  Boolean(player.role) &&
+                  (options.playerId === undefined || player.playerId === options.playerId)
+              )
+              .map((player) => ({
+                id: player.id,
+                playerId: player.playerId,
+                clubId: player.clubId,
+                role: player.role,
+                source: "manual" as const
+              }))
+          )
+        : options?.playerId === undefined
+          ? playerRepository.listSquadRoles(club.clubId)
+          : playerRepository
+              .findSquadRole({ clubId: club.clubId, playerId: options.playerId })
+              .then((role) => (role ? [role] : [])),
+      options?.persistedPlayers
+        ? Promise.resolve(
+            options.persistedPlayers
+              .filter(
+                (
+                  player
+                ): player is PersistedPlayer & {
+                  development: NonNullable<PersistedPlayer["development"]>;
+                } =>
+                  Boolean(player.development) &&
+                  (options.playerId === undefined || player.playerId === options.playerId)
+              )
+              .map((player) => ({
+                id: player.id,
+                playerId: player.playerId,
+                clubId: player.clubId,
+                profile: player.development.profile,
+                objective: player.development.objective ?? "sportive",
+                targetLevels: player.development.targetLevels
+              }))
+          )
+        : options?.playerId === undefined
+          ? playerRepository.listDevelopmentOverrides(club.clubId)
+          : playerRepository
+              .findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId })
+              .then((override) => (override ? [override] : [])),
+      options?.includeMarketValues === false ? Promise.resolve([]) : countryRepo.getAll(),
       options?.includeMarketValues === false
         ? Promise.resolve([])
         : measureActionQueue("market_transfers", () => findFinalMarketTransfersUpToDate(new Date()))
@@ -422,24 +464,33 @@ export async function getSquadRoleAssignment(input: {
 export async function saveSquadRoleAssignment(
   input: Omit<SaveSquadRoleAssignmentInput, "clubId"> & { clubId: ClubId }
 ): Promise<PersistedSquadRoleAssignment> {
+  const numericClubId = await resolveNumericClubId(input.clubId);
   invalidateSquadAssessmentCache(input.clubId);
   invalidateYouthDecisionPlanningCache(input.clubId);
-  return playerRepository.saveSquadRole({
+  invalidateTrainingCache(input.clubId);
+  invalidateTrainingCache(numericClubId);
+  const result = await playerRepository.saveSquadRole({
     ...input,
-    clubId: await resolveNumericClubId(input.clubId)
+    clubId: numericClubId
   });
+  invalidateTrainingCache();
+  return result;
 }
 
 export async function resetSquadRoleAssignment(input: {
   playerId: number;
   clubId: ClubId;
 }): Promise<void> {
+  const numericClubId = await resolveNumericClubId(input.clubId);
   invalidateSquadAssessmentCache(input.clubId);
   invalidateYouthDecisionPlanningCache(input.clubId);
+  invalidateTrainingCache(input.clubId);
+  invalidateTrainingCache(numericClubId);
   await playerRepository.deleteSquadRole({
     ...input,
-    clubId: await resolveNumericClubId(input.clubId)
+    clubId: numericClubId
   });
+  invalidateTrainingCache();
 }
 
 async function resolveNumericClubId(clubId: ClubId): Promise<number> {

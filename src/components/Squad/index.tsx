@@ -1,16 +1,13 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { SquadProps } from "./types";
 import { recommendationLabel } from "@/components/Training/training-intelligence-view-model";
-import { useWeeklyTrainingIntelligence } from "@/components/Training/useWeeklyTrainingIntelligence";
 import { RecentTrainingProgressModal } from "@/components/Training/RecentTrainingProgressModal";
 import { TrainingPlayerTables } from "@/components/Training/TrainingPlayerTables";
 import { registerPlayerCountries } from "@/context/PlayerCountryContext";
 export { SquadPlanningRoleControl } from "./SquadPlanningRoleControl";
 
 export function Squad({
-  clubId,
   currency,
-  development,
   onSaveSquadRole,
   onSelectPlayer,
   projectionSummaries,
@@ -19,30 +16,22 @@ export function Squad({
   training,
   trainingDiagnostic,
   trainingStatus,
-  weeklyTrainingIntelligence: externalIntelligence
+  weeklyTrainingIntelligence
 }: SquadProps) {
   if (training?.players) {
     registerPlayerCountries(training.players);
   }
-  if (squadPlanning?.assessment?.depthPlayers) {
-    registerPlayerCountries(squadPlanning.assessment.depthPlayers);
-  }
   const [isRecentProgressOpen, setIsRecentProgressOpen] = useState(false);
-  const hookIntelligence = useWeeklyTrainingIntelligence(
-    externalIntelligence !== undefined ? null : (clubId ?? development?.clubId ?? null)
-  );
-  const activeIntelligence =
-    externalIntelligence !== undefined ? externalIntelligence : hookIntelligence.data;
 
   const recommendations = useMemo(
     () =>
       new Map(
-        (activeIntelligence?.recommendations ?? []).map((recommendation) => [
+        (weeklyTrainingIntelligence?.recommendations ?? []).map((recommendation) => [
           String(recommendation.playerId),
           recommendationLabel(recommendation)
         ])
       ),
-    [activeIntelligence?.recommendations]
+    [weeklyTrainingIntelligence?.recommendations]
   );
 
   return (

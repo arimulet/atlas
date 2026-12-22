@@ -2,17 +2,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Squad } from "../index";
 
-vi.mock("@/components/Training/useWeeklyTrainingIntelligence", () => ({
-  useWeeklyTrainingIntelligence: () => ({ data: null, isLoading: false, error: null })
-}));
-
 describe("Squad without market calculations", () => {
   it("loads the squad without requesting market values", () => {
     const html = renderToStaticMarkup(
       <Squad
-        clubId={null}
         currency={null}
-        development={null}
         onSelectPlayer={vi.fn()}
         onSaveSquadRole={vi.fn()}
         squadPlanning={null}
@@ -33,9 +27,7 @@ describe("Squad without market calculations", () => {
   it("does not show market errors in First Team", () => {
     const html = renderToStaticMarkup(
       <Squad
-        clubId={null}
         currency={null}
-        development={null}
         onSelectPlayer={vi.fn()}
         onSaveSquadRole={vi.fn()}
         squadPlanning={null}
