@@ -2,7 +2,10 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { SquadDepthPlayer } from "@atlas/domain";
 import type { TrainingPageData } from "@/app/types";
-import type { PlayerMarketValueViewModel } from "@/app/view-models/market-value-view-model";
+import {
+  formatMarketMoney,
+  type PlayerMarketValueViewModel
+} from "@/app/view-models/market-value-view-model";
 import { PlayerLink } from "@/components/PlayerLink";
 import { Comparables, ValueRange } from "./MarketValueDetails";
 
@@ -23,11 +26,36 @@ export function MarketValueTable({
   currency,
   onSelectPlayer
 }: MarketValueTableProps) {
+  const rows = players
+    .map((source) => {
+      const entry = entries.find(
+        (candidate) =>
+          String(candidate.player.playerId) === String(source.playerId) ||
+          String(candidate.player.playerId) === source.id
+      );
+      const playerValue = source.value ?? entry?.player.sokkerValue ?? null;
+
+      return {
+        source,
+        entry,
+        playerValue
+      };
+    })
+    .sort((a, b) => {
+      const valA = a.playerValue ?? -1;
+      const valB = b.playerValue ?? -1;
+      if (valB !== valA) {
+        return valB - valA;
+      }
+      return a.source.name.localeCompare(b.source.name);
+    });
+
   return (
     <div className="atlas-training-table-wrap">
       <table className="atlas-training-table atlas-market-value__table">
         <colgroup>
           <col className="is-player" />
+          <col className="is-value" />
           <col className="is-age" />
           <col className="is-valuation" />
           <col className="is-age" />
@@ -36,6 +64,7 @@ export function MarketValueTable({
         <thead>
           <tr className="atlas-training-table__columns-row">
             <th scope="col">Player</th>
+            <th scope="col">Value</th>
             <th scope="col" className="atlas-market-value__group">
               Age
             </th>
@@ -47,23 +76,20 @@ export function MarketValueTable({
           </tr>
         </thead>
         <tbody>
-          {players.length ? (
-            players.map((source) => (
+          {rows.length ? (
+            rows.map(({ source, entry, playerValue }) => (
               <MarketValuePlayerRow
                 key={source.playerId}
                 source={source}
-                entry={entries.find(
-                  (entry) =>
-                    String(entry.player.playerId) === String(source.playerId) ||
-                    String(entry.player.playerId) === source.id
-                )}
+                entry={entry}
+                playerValue={playerValue}
                 currency={currency}
                 onSelectPlayer={onSelectPlayer}
               />
             ))
           ) : (
             <tr>
-              <td className="atlas-training-table__empty" colSpan={5}>
+              <td className="atlas-training-table__empty" colSpan={6}>
                 No players assigned.
               </td>
             </tr>
@@ -77,6 +103,7 @@ export function MarketValueTable({
 interface MarketValuePlayerRowProps {
   source: TrainingPageData["players"][number];
   entry?: MarketValueEntry;
+  playerValue: number | null;
   currency: string | null;
   onSelectPlayer: (playerId: string) => void;
 }
@@ -84,6 +111,7 @@ interface MarketValuePlayerRowProps {
 function MarketValuePlayerRow({
   source,
   entry,
+  playerValue,
   currency,
   onSelectPlayer
 }: MarketValuePlayerRowProps) {
@@ -99,6 +127,13 @@ function MarketValuePlayerRow({
       ? player?.marketValue?.comparableEstimate?.comparables
       : player?.marketProjection?.points.find((point) => point.step === peak?.step)?.comparables;
   const detailsId = `market-comparables-${source.playerId}`;
+  const valueChangeClass =
+    (source.valueChange ?? 0) > 0
+      ? " is-value-up"
+      : (source.valueChange ?? 0) < 0
+        ? " is-value-down"
+        : "";
+
   return (
     <>
       <tr>
@@ -123,6 +158,11 @@ function MarketValuePlayerRow({
             </PlayerLink>
           </div>
         </th>
+        <td
+          className={`atlas-training-table__numeric atlas-training-table__value${valueChangeClass}`}
+        >
+          {formatMarketMoney(playerValue, currency)}
+        </td>
         <td className="atlas-training-table__numeric atlas-market-value__group">{source.age}</td>
         <td className="atlas-training-table__numeric">
           <ValueRange range={player?.marketValue?.calibratedValue} currency={currency} />
@@ -153,7 +193,7 @@ function MarketValuePlayerRow({
       </tr>
       {isExpanded ? (
         <tr className="atlas-training-player-detail-row">
-          <td colSpan={5}>
+          <td colSpan={6}>
             <div
               id={detailsId}
               className="atlas-training-player-detail__content atlas-market-value__comparables"

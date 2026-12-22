@@ -1,17 +1,20 @@
 .atlas .atlas-market-value__table {
-  min-width: 680px;
+  min-width: 760px;
   th,
   td {
     font-size: 0.7rem;
   }
   col.is-player {
-    width: 30%;
+    width: 25%;
+  }
+  col.is-value {
+    width: 11%;
   }
   col.is-age {
     width: 5%;
   }
   col.is-valuation {
-    width: 30%;
+    width: 27%;
   }
   thead th {
     text-align: center;
