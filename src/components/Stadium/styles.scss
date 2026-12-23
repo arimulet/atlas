@@ -166,11 +166,34 @@
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
     overflow: hidden;
+    // The cell is a <button>: undo the native look.
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+
+    &:focus-visible {
+      outline: 2px solid #60a5fa;
+      outline-offset: 2px;
+    }
 
     &:hover {
       background-color: #273549;
       border-color: rgba(255, 255, 255, 0.2);
       transform: translateY(-2px);
+    }
+
+    &--empty {
+      justify-content: center;
+      align-items: center;
+      cursor: default;
+      border-style: dashed;
+
+      &:hover {
+        background-color: #1e293b;
+        border-color: rgba(255, 255, 255, 0.08);
+        transform: none;
+      }
     }
 
     &--selected {
