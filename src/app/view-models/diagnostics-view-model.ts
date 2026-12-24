@@ -272,6 +272,7 @@ function subjectIdentity(subject: DiagnosticSubject | undefined, source: string)
 const evidenceLabelMap: Record<string, string> = {
   "player.wage": "Wage",
   "player.estimated-value": "Estimated Value",
+  "player.market-value": "Market Value",
   "squad.median-wage": "Median Wage",
   "player.value-to-wage-ratio": "Value/Wage Ratio",
   "squad.role.count": "Current Count",
@@ -281,7 +282,9 @@ const evidenceLabelMap: Record<string, string> = {
   "player.role": "Position",
   "player.role-score": "Role Score",
   "player.best-role-score": "Best Role Score",
-  "player.missing-field": "Missing Field",
+  "player.missing-field": "Missing Data",
+  "Value variation %": "Value Variation",
+  "Wage variation %": "Wage Variation",
   "Snapshots disponibles": "Available Snapshots",
   "Snapshots del club": "Club Snapshots",
   "Snapshots comparables": "Comparable Snapshots",
@@ -302,6 +305,15 @@ const evidenceLabelMap: Record<string, string> = {
   "Posicion": "Position",
   "Rol": "Position"
 };
+
+const missingFieldLabels: Record<string, string> = {
+  playerId: "player ID",
+  availabilityStatus: "availability"
+};
+
+function formatMissingField(field: string): string {
+  return missingFieldLabels[field] ?? field.replace(/^skills\./, "");
+}
 
 function formatEvidenceLabel(keyOrCode: string): string {
   if (evidenceLabelMap[keyOrCode]) {
@@ -330,6 +342,19 @@ function formatEvidenceValue(
   if (typeof value === "number") {
     const keyLower = (rawKey + " " + label).toLowerCase();
 
+    // Percentage fields go first: labels such as "Value variation %" also match money keywords.
+    if (
+      keyLower.includes("%") ||
+      keyLower.includes("share") ||
+      keyLower.includes("percent") ||
+      keyLower.includes("participacion") ||
+      keyLower.includes("participación") ||
+      keyLower.includes("variacion") ||
+      keyLower.includes("variación")
+    ) {
+      return `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+    }
+
     // Money fields
     if (
       keyLower.includes("wage") ||
@@ -347,18 +372,6 @@ function formatEvidenceValue(
     // Ratio fields
     if (keyLower.includes("ratio")) {
       return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}x`;
-    }
-
-    // Percentage fields
-    if (
-      keyLower.includes("share") ||
-      keyLower.includes("percent") ||
-      keyLower.includes("participacion") ||
-      keyLower.includes("participación") ||
-      keyLower.includes("variacion") ||
-      keyLower.includes("variación")
-    ) {
-      return `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
     }
 
     // Age fields
@@ -392,6 +405,9 @@ export function processEvidence(
 
   const items: DiagnosticContextItem[] = [];
   const seenLabels = new Set<string>();
+  const missingFields = evidence
+    .filter((item) => item.code === "player.missing-field" && item.value)
+    .map((item) => formatMissingField(String(item.value)));
 
   for (const item of evidence) {
     if (item.value === null || item.value === undefined || item.value === "") {
@@ -430,7 +446,10 @@ export function processEvidence(
     }
     seenLabels.add(label);
 
-    const formattedVal = formatEvidenceValue(label, rawKey, item.value);
+    const formattedVal =
+      rawKey === "player.missing-field"
+        ? missingFields.join(", ")
+        : formatEvidenceValue(label, rawKey, item.value);
 
     items.push({
       label,
@@ -499,7 +518,7 @@ export function describeDiagnosticsFinding(finding: DiagnosticFinding): string {
     case "asset-risk.senior-high-value":
       return (
         diagnosticStringValue(parameters.playerName) +
-        " combines senior age with significant estimated value (" +
+        " combines senior age with significant market value (" +
         formatDiagnosticNumber(parameters.value) +
         ")."
       );

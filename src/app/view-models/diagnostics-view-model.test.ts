@@ -131,6 +131,30 @@ describe("createDiagnosticsPageViewModel", () => {
       { label: "Age", value: "25 yrs" }
     ]);
   });
+
+  it("formats value and wage variations as percentages", () => {
+    const result = processEvidence([
+      { label: "Value variation %", value: -12 },
+      { label: "Wage variation %", value: 4.25 }
+    ]);
+
+    expect(result.contextItems).toEqual([
+      { label: "Value Variation", value: "-12%" },
+      { label: "Wage Variation", value: "4.3%" }
+    ]);
+  });
+
+  it("lists every missing field in a single context item", () => {
+    const result = processEvidence([
+      { code: "player.missing-field", value: "playerId" },
+      { code: "player.missing-field", value: "form" },
+      { code: "player.missing-field", value: "skills.pace" }
+    ]);
+
+    expect(result.contextItems).toEqual([
+      { label: "Missing Data", value: "player ID, form, pace" }
+    ]);
+  });
 });
 
 function createTrainingFinding(

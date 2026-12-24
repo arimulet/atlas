@@ -314,9 +314,10 @@ function createAssetRiskFindings(players: ClassifiedPlayer[]): BasicDiagnosticFi
           player.age >= 33 || valueToCheck >= ORIGINAL_HIGH_ASSET_VALUE_THRESHOLD
             ? "high"
             : "medium",
-        parameters: { playerName: player.name, age: player.age, value: player.value.amount },
+        parameters: { playerName: player.name, age: player.age, value: valueToCheck },
         evidence: [
           trace("observed", "player.age", player.age, { playerName: player.name }),
+          trace("derived", "player.market-value", valueToCheck, { playerName: player.name }),
           trace("observed", "player.estimated-value", player.value.amount, {
             playerName: player.name
           })
@@ -330,7 +331,7 @@ function createAssetRiskFindings(players: ClassifiedPlayer[]): BasicDiagnosticFi
         recommendations: [
           recommendation("track-player-value-evolution", {
             playerName: player.name,
-            value: player.value.amount
+            value: valueToCheck
           })
         ]
       }

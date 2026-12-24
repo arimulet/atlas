@@ -280,6 +280,20 @@
     }
   }
 
+  .atlas-diagnostics-error {
+    align-items: center;
+    background: var(--semantic-error-bg);
+    border-radius: var(--atlas-radius-md);
+    color: var(--semantic-error-text);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    gap: 10px;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding: 12px 18px;
+  }
+
   .atlas-diagnostics-message-state {
     background: var(--atlas-surface);
     border: 1px solid var(--atlas-border);
