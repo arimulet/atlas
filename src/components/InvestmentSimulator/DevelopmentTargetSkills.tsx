@@ -100,7 +100,7 @@ export function DevelopmentTargetSkills({
       <div className="atlas-acquisition-target-position">
         <span id="target-position-label">Target position</span>
         <div role="group" aria-labelledby="target-position-label">
-          {(["GK", "DEF", "MID", "ATT"] as const).map((item) => (
+          {(["GK", "DEF", "MID", "WING", "ATT"] as const).map((item) => (
             <button key={item} type="button" aria-pressed={position === item}
               disabled={isRecalculating} onClick={() => { if (item !== position) loadPositionDefaults(item); }}>
               {item}

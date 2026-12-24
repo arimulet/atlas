@@ -1,3 +1,4 @@
+import type { ElitePlan } from "@atlas/domain";
 import type {
   ClubDashboard,
   DiagnosticFinding,
@@ -352,6 +353,7 @@ export async function fetchSquadPlayers(): Promise<{
     trainingRecommendations: WeeklyTrainingIntelligence["recommendations"] | null;
   };
   planning: SquadPlayerPlanningSummary[];
+  elitePlan: ElitePlan;
 }> {
   const response = await fetchAuthenticated("/api/players");
   if (!response.ok) throw new Error("Players API returned an unexpected response.");

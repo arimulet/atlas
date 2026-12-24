@@ -36,17 +36,17 @@ describe("Development Objective (Sportive vs Financial)", () => {
     expect(financialPlan.target.objective).toBe("financial");
   });
 
-  it("prioritizes market-gain primary skills when objective is financial", () => {
+  it("trains main skills first for both objectives", () => {
     const planner = new PlayerDevelopmentPlanner();
     const defenderPlayer = player();
 
-    // Sportive plan prioritizes technique (8 -> 9) to balance profile
+    // Sportive plan reaches the Core minimums (pace / defender) before the complements
     const sportivePlan = planner.createPlan(defenderPlayer, { objective: "sportive" });
     const sportivePath = generatePlayerTrainingPath({
       player: { ...defenderPlayer, age: 21 },
       target: sportivePlan.target
     });
-    expect(sportivePath.steps[0]?.skill).toBe("technique");
+    expect(["pace", "defender"]).toContain(sportivePath.steps[0]?.skill);
 
     // Financial plan prioritizes primary market multipliers (pace / defender)
     const financialPlan = planner.createPlan(defenderPlayer, { objective: "financial" });

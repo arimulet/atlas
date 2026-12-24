@@ -3,9 +3,9 @@ import type { DevelopmentPriority, DevelopmentProfile, DevelopmentSkill } from "
 import { SQUAD_PLANNING_CONFIG } from "../squadPlanning/constants.js";
 import { MAX_SKILL_LEVEL, MAX_STAMINA_LEVEL } from "../training/constants.js";
 
-export type AcquisitionPosition = "GK" | "DEF" | "MID" | "ATT";
+export type AcquisitionPosition = "GK" | "DEF" | "MID" | "WING" | "ATT";
 export const ACQUISITION_POSITION_PROFILES: Readonly<Record<AcquisitionPosition, DevelopmentProfile>> = {
-  GK: "goalkeeper", DEF: "defender", MID: "midfielder", ATT: "forward"
+  GK: "goalkeeper", DEF: "defender", MID: "midfielder", WING: "winger", ATT: "forward"
 };
 
 export interface AcquisitionTargetGap {
@@ -33,7 +33,7 @@ export function buildAcquisitionTargetGaps(
       current: skills[item.skill]!,
       target: targetLevels?.[item.skill] !== undefined
         ? Math.max(skills[item.skill]!, targetLevels[item.skill]!)
-        : item.priority === "primary" ? SQUAD_PLANNING_CONFIG.corePrimarySkillMinimum : item.defaultTargetLevel
+        : item.defaultTargetLevel
     })),
     { skill: "stamina", priority: "supporting", current: skills.stamina!, target: SQUAD_PLANNING_CONFIG.coreStaminaMinimum }
   ];

@@ -11,6 +11,7 @@ const playerDevelopmentSchema = new Schema(
         "goalkeeper",
         "defender",
         "midfielder",
+        "winger",
         "forward"
       ]
     },

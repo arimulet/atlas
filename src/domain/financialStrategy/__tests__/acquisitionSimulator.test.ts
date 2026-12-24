@@ -116,7 +116,7 @@ describe("simulatePlayerAcquisition", () => {
       squadDepth: mockSquadDepth(),
       squadPlanning: mockSquadPlanning()
     };
-    const skills = { stamina: 18, pace: 17, technique: 14, passing: 13, defender: 15 };
+    const skills = { stamina: 18, pace: 17, technique: 14, passing: 13, playmaker: 8, defender: 15 };
     const result = simulatePlayerAcquisition(context, { age: 18, position: "DEF", skills });
 
     expect(result.input.skills.stamina).toBe(11);
@@ -149,7 +149,7 @@ describe("simulatePlayerAcquisition", () => {
       const gaps = forward.talentScenarios[scenario].development?.gaps ?? [];
       expect(gaps.find((gap) => gap.skill === "striker")?.priority).toBe("primary");
       expect(gaps.find((gap) => gap.skill === "passing")?.target).toBe(8);
-      expect(gaps.some((gap) => gap.skill === "playmaker")).toBe(false);
+      expect(gaps.some((gap) => gap.skill === "defender")).toBe(false);
     }
   });
   it("applies custom targets to every talent scenario without changing purchase costs", () => {
@@ -165,7 +165,7 @@ describe("simulatePlayerAcquisition", () => {
       weeklyWage: 5_000,
       age: 18,
       position: "ATT",
-      skills: { stamina: 8, pace: 9, technique: 9, passing: 4, striker: 9 }
+      skills: { stamina: 8, pace: 9, technique: 9, passing: 4, playmaker: 8, striker: 9 }
     };
 
     const initial = simulatePlayerAcquisition(context, input);

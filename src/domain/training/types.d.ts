@@ -350,6 +350,15 @@ export interface AdvancedTrainingCandidateContext {
   trial?: { projectedIntensity: number; academyTalent?: number | null };
   prospectQualityScore?: number | null;
   clubFitScore?: number | null;
+  /** Slot-plan group the player competes in. */
+  slotGroup?: string;
+}
+
+export interface AdvancedSlotPlanOptions {
+  /** Places per slot group. A group that is not listed gets no promotions. */
+  quotas: Readonly<Record<string, number>>;
+  /** Players of this age or older are the first to give up their place. */
+  maximumAge: number;
 }
 
 export interface AdvancedSlotEvaluation {

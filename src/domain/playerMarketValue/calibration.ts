@@ -3,7 +3,6 @@ import {
   findMarketComparables,
   playerFromTransferRecord
 } from "./comparables.js";
-import { DEVELOPMENT_PROFILES } from "../playerDevelopment/index.js";
 import type { Confidence, SkillKey } from "../types.js";
 import { MARKET_CALIBRATION_CONFIG } from "./calibration-constants.js";
 import type {
@@ -29,6 +28,7 @@ import type {
   PlayerMarketValueReason,
   PlayerMarketValueConfig
 } from "./types.js";
+import { MARKET_VALUE_PROFILES, toMarketProfile } from "./market-profiles.js";
 import { estimatePlayerMarketValue } from "./index.js";
 
 export function calculateMarketCalibrationFactor(
@@ -487,7 +487,7 @@ function summarizeBacktest(
 
 function readPrimarySkillLevel(transfer: PlayerTransferRecord): number | null {
   const profile = transfer.developmentProfile ?? null;
-  const profileDef = profile && Object.hasOwn(DEVELOPMENT_PROFILES, profile) ? DEVELOPMENT_PROFILES[profile] : null;
+  const profileDef = profile && Object.hasOwn(MARKET_VALUE_PROFILES, toMarketProfile(profile)) ? MARKET_VALUE_PROFILES[toMarketProfile(profile)] : null;
   const primary = profileDef
     ? profileDef.relevantSkills.filter((item) => item.priority === "primary")
     : [];

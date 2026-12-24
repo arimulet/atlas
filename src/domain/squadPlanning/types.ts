@@ -61,8 +61,12 @@ export interface SquadPlayerContext extends DevelopmentPlayer {
   previousAutomaticRole?: SquadRole | null;
 }
 
+/** Level reached against the club plan, independent of age, plan or manual role. */
+export type SquadPlanLevel = "elite" | "core" | "below_core";
+
 export interface SquadPlayerAssessment extends SquadRoleAssignment {
   role: SquadRole;
+  planLevel?: SquadPlanLevel;
   automaticRole: SquadRole;
   manualRole: SquadRoleAssignment | null;
   lifecycle: PlayerLifecycleStage;
@@ -84,7 +88,6 @@ export interface SquadPlanningConfig {
   coreContributionThreshold: number;
   usefulContributionThreshold: number;
   highFutureContributionThreshold: number;
-  corePrimarySkillMinimum: number;
   rotationPrimarySkillMinimum: number;
   coreStaminaMinimum: number;
   rotationStaminaMinimum: number;

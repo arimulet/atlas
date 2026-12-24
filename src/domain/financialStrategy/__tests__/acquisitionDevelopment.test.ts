@@ -23,7 +23,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
     const input = {
       playerId: 1,
       profile: "defender" as const,
-      skills: { stamina: 11, pace: 12, defender: 12, technique: 10, passing: 10 },
+      skills: { stamina: 11, pace: 12, defender: 12, technique: 10, passing: 10, playmaker: 8 },
       trainingSkill: "defender",
       currentGameWeek: calculateGameWeek(79, 1)
     };
@@ -76,7 +76,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 18,
       profile: "forward" as const,
-      skills: { stamina: 8, pace: 9, technique: 9, passing: 4, striker: 9 },
+      skills: { stamina: 8, pace: 9, technique: 9, passing: 4, playmaker: 8, striker: 9 },
       trainingSkill: "striker",
       hasAdvancedSlot: true
     };
@@ -86,7 +86,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
 
     expect(original?.gaps.find((item) => item.skill === "passing")?.target).toBe(13);
     expect(adjusted?.gaps.find((item) => item.skill === "passing")?.target).toBe(6);
-    expect(adjusted?.gaps.find((item) => item.skill === "striker")?.target).toBe(17);
+    expect(adjusted?.gaps.find((item) => item.skill === "striker")?.target).toBe(18);
     expect(adjusted?.steps[0]?.skill).not.toBe("passing");
     expect(adjusted?.steps.some((step) => step.skill === "passing" && step.level > 6)).toBe(false);
     expect(adjusted?.steps.flatMap((step) => step.residualChanges).some((change) => change.skill === "passing" && change.level >= 6)).toBe(true);
@@ -100,7 +100,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 19,
       profile: "defender" as const,
-      skills: { defender: 15, pace: 15, technique: 13, passing: 13, stamina: 11 },
+      skills: { defender: 15, pace: 15, technique: 13, passing: 13, playmaker: 8, stamina: 11 },
       trainingSkill: "defender",
       hasAdvancedSlot: true
     };
@@ -123,7 +123,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 20,
       profile: "defender" as const,
-      skills: { defender: 12, pace: 12, technique: 10, passing: 10, stamina: 11 },
+      skills: { defender: 12, pace: 12, technique: 10, passing: 10, playmaker: 8, stamina: 11 },
       trainingSkill: "defender",
       hasAdvancedSlot: true
     };
@@ -132,8 +132,10 @@ describe("buildAcquisitionDevelopmentPlan", () => {
     const normal = buildAcquisitionDevelopmentPlan({ ...input, talentScenario: "normal" });
     const low = buildAcquisitionDevelopmentPlan({ ...input, talentScenario: "low" });
 
-    expect(high?.steps.at(-1)?.week).toBeLessThan(normal?.steps.at(-1)?.week ?? 0);
-    expect(normal?.steps.at(-1)?.week).toBeLessThan(low?.steps.at(-1)?.week ?? 0);
+    // The projection horizon can cut longer paths, so the first milestone is the fair comparison.
+    expect(high?.steps[0]?.week).toBeLessThan(normal?.steps[0]?.week ?? 0);
+    expect(normal?.steps[0]?.week).toBeLessThan(low?.steps[0]?.week ?? 0);
+    expect(high?.coreWeek).toBeLessThan(normal?.coreWeek ?? 0);
     expect(high?.currentTrainingSteps.at(-1)?.week).toBeLessThan(
       low?.currentTrainingSteps.at(-1)?.week ?? 0
     );
@@ -144,7 +146,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 25,
       profile: "defender",
-      skills: { defender: 17, pace: 17, technique: 14, passing: 13, stamina: 11 },
+      skills: { defender: 17, pace: 17, technique: 14, passing: 13, playmaker: 8, stamina: 11 },
       trainingSkill: "defender",
       hasAdvancedSlot: true
     });
@@ -171,13 +173,13 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 19,
       profile: "defender",
-      skills: { defender: 15, pace: 15, technique: 13, passing: 13, stamina: 10 },
+      skills: { defender: 15, pace: 15, technique: 13, passing: 13, playmaker: 8, stamina: 10 },
       trainingSkill: null,
       hasAdvancedSlot: true
     });
 
     expect(plan?.currentTrainingSteps).toEqual([]);
-    expect(plan?.gaps.find((gap) => gap.skill === "defender")?.target).toBe(17);
+    expect(plan?.gaps.find((gap) => gap.skill === "defender")?.target).toBe(18);
     expect(plan?.steps.length).toBeGreaterThan(0);
   });
 
@@ -186,7 +188,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 19,
       profile: "defender" as const,
-      skills: { defender: 15, pace: 15, technique: 13, passing: 13, stamina: 3 },
+      skills: { defender: 15, pace: 15, technique: 13, passing: 13, playmaker: 8, stamina: 3 },
       trainingSkill: "defender",
       hasAdvancedSlot: true
     };
@@ -226,7 +228,7 @@ describe("buildAcquisitionDevelopmentPlan", () => {
       playerId: 1,
       age: 25,
       profile: "defender",
-      skills: { defender: 17, pace: 17, technique: 14, passing: 13, stamina: 3 },
+      skills: { defender: 17, pace: 17, technique: 14, passing: 13, playmaker: 8, stamina: 3 },
       trainingSkill: "defender",
       hasAdvancedSlot: true
     });

@@ -10,13 +10,16 @@ import type {
   PlayerDevelopmentTarget,
   Formation
 } from "../playerDevelopment/index.js";
-import { assessSquadRole, SQUAD_PLANNING_CONFIG } from "../squadPlanning/index.js";
+import { assessSquadPlanLevel, assessSquadRole, SQUAD_PLANNING_CONFIG } from "../squadPlanning/index.js";
 import {
   getSokkerSeason,
   normalizeSeasonWeek,
   WEEKS_PER_SOKKER_SEASON
 } from "../sokker/calendar.js";
-import { DEFAULT_TALENT_FOR_RELATIVE_COMPARISON } from "../training/constants.js";
+import {
+  ADVANCED_TRAINING_MAX_AGE,
+  DEFAULT_TALENT_FOR_RELATIVE_COMPARISON
+} from "../training/constants.js";
 import { buildAcquisitionTargetGaps } from "./acquisition-targets.js";
 
 export type AcquisitionTalentScenario = "high" | "normal" | "low";
@@ -27,7 +30,7 @@ export const ACQUISITION_TALENT_FACTORS: Readonly<Record<AcquisitionTalentScenar
   low: DEFAULT_TALENT_FOR_RELATIVE_COMPARISON * 1.2
 };
 
-export const ACQUISITION_FORMATION_START_AGE = 25;
+export const ACQUISITION_FORMATION_START_AGE = ADVANCED_TRAINING_MAX_AGE;
 
 export interface AcquisitionSkillStep {
   skill: DevelopmentSkill;
@@ -61,6 +64,8 @@ export interface AcquisitionDevelopmentPlan {
   currentRole: string;
   coreWeek: number | null;
   coreAge: number | null;
+  eliteWeek: number | null;
+  eliteAge: number | null;
   steps: Array<AcquisitionSkillStep & {
     age: number | null;
     season: number | null;
@@ -119,7 +124,7 @@ export function buildAcquisitionDevelopmentPlan(input: {
     }
   }
   const formations: Record<DevelopmentProfile, Formation> = {
-    goalkeeper: "GK", defender: "DEF", midfielder: "MID", forward: "ATT"
+    goalkeeper: "GK", defender: "DEF", midfielder: "MID", winger: "MID", forward: "ATT"
   };
   const trainingKind = input.age < ACQUISITION_FORMATION_START_AGE ? "advanced" : "formation";
   // Talent changes the required points; the weekly rate uses the neutral calibration.
@@ -169,18 +174,22 @@ export function buildAcquisitionDevelopmentPlan(input: {
   const projection = makeProjection(target);
   const skillState = { ...input.skills };
   const currentRole = assessSquadRole(player).role;
-  const projectedRole = (age: number) =>
-    assessSquadRole({
-      ...player,
-      age,
-      skills: {
-        ...skillState,
-        stamina: Math.max(skillState.stamina ?? 0, SQUAD_PLANNING_CONFIG.coreStaminaMinimum)
-      }
-    }).role;
+  const projectedPlayer = (age: number) => ({
+    ...player,
+    age,
+    skills: {
+      ...skillState,
+      stamina: Math.max(skillState.stamina ?? 0, SQUAD_PLANNING_CONFIG.coreStaminaMinimum)
+    }
+  });
+  const projectedRole = (age: number) => assessSquadRole(projectedPlayer(age)).role;
+  const isProjectedElite = (age: number) =>
+    assessSquadPlanLevel(projectedPlayer(age), profile) === "elite";
   const isProjectedCoreNow = projectedRole(input.age) === "core";
   let coreWeek: number | null = isProjectedCoreNow ? 0 : null;
   let coreAge: number | null = isProjectedCoreNow ? input.age : null;
+  let eliteAge: number | null = isProjectedElite(input.age) ? input.age : null;
+  let eliteWeek: number | null = eliteAge === null ? null : 0;
   const ageAtWeek = (week: number) =>
     currentSeason !== null && input.currentGameWeek != null
       ? input.age! + getSokkerSeason(input.currentGameWeek + week) - currentSeason
@@ -198,6 +207,10 @@ export function buildAcquisitionDevelopmentPlan(input: {
       if (coreWeek === null && projectedRole(changeAge) === "core") {
         coreWeek = change.week;
         coreAge = changeAge;
+      }
+      if (eliteWeek === null && isProjectedElite(changeAge)) {
+        eliteWeek = change.week;
+        eliteAge = changeAge;
       }
     }
     skillState[step.skill] = step.toLevel;
@@ -217,6 +230,10 @@ export function buildAcquisitionDevelopmentPlan(input: {
     if (coreWeek === null && projectedRole(age) === "core") {
       coreWeek = step.cumulativeWeeks;
       coreAge = age;
+    }
+    if (eliteWeek === null && isProjectedElite(age)) {
+      eliteWeek = step.cumulativeWeeks;
+      eliteAge = age;
     }
     return [
       {
@@ -239,6 +256,8 @@ export function buildAcquisitionDevelopmentPlan(input: {
     currentRole,
     coreWeek,
     coreAge,
+    eliteWeek,
+    eliteAge,
     steps,
     currentTrainingSteps:
       currentProjection?.steps.flatMap((step) =>

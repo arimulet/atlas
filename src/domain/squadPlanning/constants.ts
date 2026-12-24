@@ -5,7 +5,6 @@ export const SQUAD_PLANNING_CONFIG: Readonly<SquadPlanningConfig> = {
   coreContributionThreshold: 0.72,
   usefulContributionThreshold: 0.5,
   highFutureContributionThreshold: 0.72,
-  corePrimarySkillMinimum: 17,
   rotationPrimarySkillMinimum: 15,
   coreStaminaMinimum: 11,
   rotationStaminaMinimum: 10,

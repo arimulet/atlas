@@ -6,6 +6,7 @@ import {
 import { DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, MAX_SKILL_LEVEL, MAX_STAMINA_LEVEL } from "../training/constants.js";
 import { WEEKS_PER_SOKKER_SEASON } from "../sokker/calendar.js";
 import { DEVELOPMENT_PRIORITY_WEIGHTS, DEVELOPMENT_PROFILES } from "./profiles.js";
+import { CORE_SKILL_MINIMUMS } from "./squad-standards.js";
 import { RESIDUAL_STAMINA_FACTOR, RESIDUAL_TRAINING_FACTOR, RESIDUAL_TRAINING_SKILLS } from "./residual-training.js";
 import {
   DEFAULT_DEVELOPMENT_TRAJECTORY_MAX_AGE,
@@ -151,6 +152,7 @@ export function generateNextTrainingCandidates(
           state.estimatedAge +
           Math.ceil(requiredTrainingPoints / expectedWeeklyTrainingPoints) / DEVELOPMENT_PATH_WEEKS_PER_YEAR,
         targetPriority: targetSkill.priority,
+        phase: developmentPhase(context.target, targetSkill, toLevel),
         developmentReturnScore: breakdown.developmentReturnScore,
         developmentValue: breakdown.developmentValue,
         pathScore:
@@ -369,11 +371,28 @@ function baseReasons(input: {
   ];
 }
 
+/**
+ * Sportive plans reach the Core minimum first, then the elite level of the main skills,
+ * and leave the complements for last. Financial plans have no phases.
+ */
+function developmentPhase(
+  target: PlayerDevelopmentTarget,
+  targetSkill: PlayerDevelopmentTarget["targetSkills"][number],
+  toLevel: number
+): number {
+  if (target.objective === "financial") return 0;
+  const coreMinimum = CORE_SKILL_MINIMUMS[target.profile][targetSkill.skill];
+  if (coreMinimum !== undefined && toLevel <= coreMinimum) return 0;
+  return targetSkill.priority === "primary" ? 1 : 2;
+}
+
 function compareCandidates(
   left: TrainingPathCandidate,
   right: TrainingPathCandidate,
   previousSkill?: DevelopmentSkill
 ): number {
+  if (left.phase !== right.phase) return left.phase - right.phase;
+
   if (Math.abs(left.pathScore - right.pathScore) > DEVELOPMENT_PATH_TIE_EPSILON) {
     return right.pathScore - left.pathScore;
   }

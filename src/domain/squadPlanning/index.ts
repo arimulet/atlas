@@ -6,7 +6,11 @@ import {
 } from "../training/index.js";
 import {
   DEVELOPMENT_PRIORITY_WEIGHTS,
+  CORE_SKILL_MINIMUMS,
   DEVELOPMENT_PROFILES,
+  ELITE_SKILL_MINIMUMS,
+  elitePrimaryMinimums,
+  meetsSkillMinimums,
   suggestDevelopmentProfile,
   type DevelopmentProfile,
   type DevelopmentSkill,
@@ -31,6 +35,7 @@ import type {
   PlayerLifecycleStage,
   SquadAssessment,
   SquadContributionMetrics,
+  SquadPlanLevel,
   SquadPlayerAssessment,
   SquadPlayerContext,
   SquadPlanningConfig,
@@ -43,6 +48,7 @@ export * from "./constants.js";
 export * from "./types.js";
 export * from "./depth.js";
 export * from "./recommendations.js";
+export * from "./elite-plan.js";
 
 const ROLE_ORDER: readonly SquadRole[] = [
   "core",
@@ -160,6 +166,7 @@ export function assessSquadRole(
   return {
     playerId: context.playerId,
     role: effectiveRole,
+    planLevel: assessSquadPlanLevel(context, metrics.profile, config),
     source: manualRole ? "manual" : "automatic",
     automaticRole: stableRole,
     manualRole,
@@ -463,6 +470,9 @@ function classifyAutomaticRole(input: {
   ) {
     return "transition";
   }
+  if (isCoreStandard) {
+    return "core";
+  }
   if (lifecycle === "prospect") {
     return "prospect";
   }
@@ -473,9 +483,6 @@ function classifyAutomaticRole(input: {
     current < config.coreContributionThreshold
   ) {
     return "developing";
-  }
-  if (isCoreStandard && current >= config.usefulContributionThreshold) {
-    return "core";
   }
   if (isRotationStandard && current >= config.usefulContributionThreshold) {
     return "rotation";
@@ -618,7 +625,8 @@ function agePotentialFactor(context: SquadPlayerContext): number {
 
 function talentFactorFor(talent: TalentEstimate | null | undefined): number {
   if (!talent?.value || !Number.isFinite(talent.value)) return 0.7;
-  return clamp(talent.value / 1.2, 0.55, 1.15);
+  // Talent is a cost factor: a lower value means the player needs fewer points per level.
+  return clamp(1 / talent.value, 0.55, 1.15);
 }
 
 export function meetsCoreSkillStandard(
@@ -626,9 +634,32 @@ export function meetsCoreSkillStandard(
   profile: DevelopmentProfile,
   config: SquadPlanningConfig = SQUAD_PLANNING_CONFIG
 ): boolean {
-  return hasPrimarySkillsAtLeast(
-    context, profile, config.corePrimarySkillMinimum, config.coreStaminaMinimum
+  return (
+    readSkill(context, "stamina") >= config.coreStaminaMinimum &&
+    meetsSkillMinimums((skill) => readSkill(context, skill), CORE_SKILL_MINIMUMS[profile])
   );
+}
+
+/** Elite main skills complete the advanced cycle; complements can grow in formation. */
+export function meetsElitePrimaryStandard(
+  context: SquadPlayerContext,
+  profile: DevelopmentProfile
+): boolean {
+  return meetsSkillMinimums(
+    (skill) => readSkill(context, skill),
+    elitePrimaryMinimums(profile)
+  );
+}
+
+export function assessSquadPlanLevel(
+  context: SquadPlayerContext,
+  profile: DevelopmentProfile | null,
+  config: SquadPlanningConfig = SQUAD_PLANNING_CONFIG
+): SquadPlanLevel {
+  if (!profile || !meetsCoreSkillStandard(context, profile, config)) return "below_core";
+  return meetsSkillMinimums((skill) => readSkill(context, skill), ELITE_SKILL_MINIMUMS[profile])
+    ? "elite"
+    : "core";
 }
 
 function hasPrimarySkillsAtLeast(
@@ -644,7 +675,11 @@ function hasPrimarySkillsAtLeast(
   return (
     primarySkills.length > 0 &&
     readSkill(context, "stamina") >= staminaMinimum &&
-    primarySkills.every((skill) => readSkill(context, skill.skill) >= primarySkillMinimum)
+    primarySkills.every(
+      (skill) =>
+        readSkill(context, skill.skill) >=
+        Math.min(primarySkillMinimum, CORE_SKILL_MINIMUMS[profile][skill.skill] ?? primarySkillMinimum)
+    )
   );
 }
 

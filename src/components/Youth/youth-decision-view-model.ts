@@ -180,7 +180,8 @@ export function profileLabel(profile: DevelopmentProfile | null): string {
   const labels: Record<DevelopmentProfile, string> = {
     goalkeeper: "Goalkeeper",
     defender: "Defender",
-    midfielder: "Midfielder",
+    midfielder: "Central midfielder",
+    winger: "Winger",
     forward: "Forward"
   };
   return labels[profile];

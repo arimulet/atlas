@@ -25,6 +25,8 @@ export const TRAINING_KIND_EFFECTIVENESS = {
   formation: 0.5
 } as const;
 export const ADVANCED_TRAINING_SLOT_COUNT = 10;
+/** From this age a player moves to formation and frees the advanced place. */
+export const ADVANCED_TRAINING_MAX_AGE = 25;
 export const ADVANCED_SLOT_REPLACEMENT_THRESHOLD = 0.05;
 export const ADVANCED_SLOT_TRIAL_REPLACEMENT_THRESHOLD = 0.12;
 export const ADVANCED_SLOT_MAX_TRIALS = 1;

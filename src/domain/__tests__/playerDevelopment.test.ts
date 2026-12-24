@@ -124,14 +124,15 @@ describe("Player Development Plan", () => {
       "defender",
       "pace",
       "technique",
-      "passing"
+      "passing",
+      "playmaker"
     ]);
   });
 
   it("never creates an automatic target below the current skill", () => {
     const target = buildIdealDevelopmentTarget(player(), "defender");
 
-    expect(target.targetSkills.find((skill) => skill.skill === "defender")?.targetLevel).toBe(17);
+    expect(target.targetSkills.find((skill) => skill.skill === "defender")?.targetLevel).toBe(18);
   });
 
   it("uses the ideal target as the complete development target", () => {
@@ -237,7 +238,7 @@ describe("Player Development Plan", () => {
   it("reports a target as completed only when every target skill is complete", () => {
     const planner = new PlayerDevelopmentPlanner();
     const plan = planner.createPlan(
-      player({ skills: { defender: 17, pace: 17, technique: 14, passing: 13 } }),
+      player({ skills: { defender: 18, pace: 17, technique: 16, passing: 14, playmaker: 13 } }),
       {
         profile: "defender"
       }

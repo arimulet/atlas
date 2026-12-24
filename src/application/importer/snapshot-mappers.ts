@@ -87,6 +87,7 @@ export function formationForProfile(profile: DevelopmentProfile): PlayerFormatio
     case "defender":
       return "DEF";
     case "midfielder":
+    case "winger":
       return "MID";
     case "forward":
       return "ATT";

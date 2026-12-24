@@ -151,6 +151,7 @@ export const SQUAD_PROFILE_ORDER: readonly DevelopmentProfile[] = [
   "goalkeeper",
   "defender",
   "midfielder",
+  "winger",
   "forward"
 ];
 
@@ -173,7 +174,8 @@ const ROLE_LABELS: Record<SquadRole, string> = {
 const PROFILE_LABELS: Record<DevelopmentProfile, string> = {
   goalkeeper: "Goalkeeper",
   defender: "Defender",
-  midfielder: "Midfielder",
+  midfielder: "Central midfielder",
+  winger: "Winger",
   forward: "Forward"
 };
 

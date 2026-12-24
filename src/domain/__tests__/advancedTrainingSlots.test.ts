@@ -567,3 +567,54 @@ describe("advanced training slot optimizer", () => {
     expect(result.recommendations.find((item) => item.playerId === 1)?.status).toBe("hold");
   });
 });
+
+describe("advanced slots with a club plan", () => {
+  const plan = { quotas: { "defender:sportive": 1, "forward:sportive": 1 }, maximumAge: 25 };
+  const inGroup = (slotGroup: string, input: Parameters<typeof candidate>[0]) => ({
+    ...candidate(input),
+    slotGroup
+  });
+
+  it("fills an open quota but never exceeds it", () => {
+    const result = optimizeAdvancedTrainingSlots(
+      [
+        inGroup("defender:sportive", { playerId: 1 }),
+        inGroup("defender:sportive", { playerId: 2 }),
+        inGroup("forward:sportive", { playerId: 3 }),
+        inGroup("midfielder:sportive", { playerId: 4 })
+      ],
+      1201,
+      plan
+    );
+
+    expect(result.recommendedAdvancedPlayerIds).toHaveLength(2);
+    expect(result.recommendedAdvancedPlayerIds).toContain(3);
+    expect(result.recommendedAdvancedPlayerIds).not.toContain(4);
+  });
+
+  it("gives the place of a 25-year-old to a planned candidate", () => {
+    const veterans = Array.from({ length: 10 }, (_, index) =>
+      inGroup("defender:sportive", { playerId: index + 1, kind: "advanced", age: 25 })
+    );
+    const withoutCandidate = optimizeAdvancedTrainingSlots(veterans, 1201, plan);
+    const withCandidate = optimizeAdvancedTrainingSlots(
+      [...veterans, inGroup("forward:sportive", { playerId: 11, age: 18 })],
+      1201,
+      plan
+    );
+
+    expect(withoutCandidate.recommendedAdvancedPlayerIds).toHaveLength(10);
+    expect(withCandidate.recommendedAdvancedPlayerIds).toHaveLength(10);
+    expect(withCandidate.recommendedAdvancedPlayerIds).toContain(11);
+  });
+
+  it("never promotes a player who already reached the age limit", () => {
+    const result = optimizeAdvancedTrainingSlots(
+      [inGroup("defender:sportive", { playerId: 1, age: 25 })],
+      1201,
+      plan
+    );
+
+    expect(result.recommendedAdvancedPlayerIds).toEqual([]);
+  });
+});

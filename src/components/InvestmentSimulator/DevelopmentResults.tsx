@@ -160,6 +160,21 @@ export function DevelopmentResults({
               </small>
             </div>
             <div className="atlas-finances-metric">
+              <span>Path to Elite</span>
+              <strong>
+                {plan?.eliteWeek != null
+                  ? `${plan.eliteWeek} weeks`
+                  : plan
+                    ? "Not reached in projection"
+                    : "Unavailable"}
+              </strong>
+              <small>
+                {plan?.eliteAge != null
+                  ? `Estimated age: ${plan.eliteAge}`
+                  : "Main skills and complements"}
+              </small>
+            </div>
+            <div className="atlas-finances-metric">
               <span>Cost to Core</span>
               <strong>{money(coreCost)}</strong>
               <small>Purchase and estimated wages</small>
@@ -182,7 +197,7 @@ export function DevelopmentResults({
                 </div>
               </div>
               <div className="atlas-finances-metric atlas-acquisition-resale-option">
-                <span>Proposed Core plan</span>
+                <span>Proposed Elite plan</span>
                 <strong>{money(roi.proposedValueSeason2)}</strong>
                 <small>Estimated value</small>
                 <div className="atlas-acquisition-resale-margin">
@@ -206,7 +221,7 @@ export function DevelopmentResults({
       </div>
       <div className="atlas-finances-simulator-result-card is-development">
         <div className="atlas-finances-simulator-result-header">
-          <h3>Development plan towards Core</h3>
+          <h3>Development plan towards Core and Elite</h3>
           <span className="atlas-finances-simulator-chip is-break_even">
             Conditional projection
           </span>

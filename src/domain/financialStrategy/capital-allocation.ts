@@ -148,10 +148,13 @@ export function calculateFinancialReserve(
   const extraWeeks = config.additionalSafetyBufferWeeksByStatus[position.status];
   const amountFromPayroll = payroll > 0 ? payroll * weeks : payroll === 0 ? 0 : null;
   const additionalSafetyBuffer = payroll > 0 ? payroll * extraWeeks : payroll === 0 ? 0 : null;
-  const requestedReserve =
+  const payrollReserve =
     amountFromPayroll !== null && additionalSafetyBuffer !== null
       ? amountFromPayroll + additionalSafetyBuffer
       : null;
+  const cashFloor = position.minimumCashReserve ?? null;
+  const requestedReserve =
+    payrollReserve === null ? cashFloor : Math.max(payrollReserve, cashFloor ?? 0);
   return {
     minimumCashReserve:
       position.cash !== null && requestedReserve !== null
@@ -161,7 +164,8 @@ export function calculateFinancialReserve(
       knownPayrollWeeks: weeks,
       additionalSafetyBufferWeeks: extraWeeks,
       amountFromPayroll,
-      additionalSafetyBuffer
+      additionalSafetyBuffer,
+      cashFloorApplied: cashFloor !== null && cashFloor > (payrollReserve ?? 0)
     },
     confidence: position.confidence === "high" && payroll > 0 ? "high" : position.confidence
   };

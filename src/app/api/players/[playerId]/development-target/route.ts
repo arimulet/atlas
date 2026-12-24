@@ -9,7 +9,7 @@ import { getEffectiveClubId, handleApiError, jsonResponse } from "@/lib/api-help
 
 const playerIdParamSchema = z.coerce.number().int().positive();
 const developmentTargetBodySchema = z.object({
-  profile: z.enum(["goalkeeper", "defender", "midfielder", "forward"]),
+  profile: z.enum(["goalkeeper", "defender", "midfielder", "winger", "forward"]),
   objective: z.enum(["sportive", "financial"]).optional(),
   targetLevels: z.record(z.string(), z.number()).optional()
 });

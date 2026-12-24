@@ -14,7 +14,11 @@ import {
   type PersistedPlayerTrainingWeek
 } from "@atlas/database";
 import {
+  ADVANCED_TRAINING_MAX_AGE,
+  advancedSlotGroupKey,
+  advancedSlotQuotas,
   assessYouthProspect,
+  buildElitePlan,
   buildTrainingRecommendations,
   buildWeeklyTrainingCalibrationReport,
   buildWeeklyTrainingReport,
@@ -22,11 +26,13 @@ import {
   estimateTalentFromTrainingHistory,
   generatePlayerTrainingPath,
   getNextPlannedTrainingStep,
+  suggestDevelopmentProfile,
   optimizeAdvancedTrainingSlots,
   PlayerDevelopmentPlanner,
   selectTrainingCalibrationDataset,
   toTrainingDomainSkill,
   type DevelopmentPlayer,
+  type ElitePlan,
   type PlayerDevelopmentTargetOverride,
   type PlayerSkill,
   type PlayerSkills,
@@ -344,7 +350,13 @@ async function loadSquadPlayersData(clubId: ClubId) {
     currentContributionScore: player.currentContributionScore,
     futureContributionScore: player.futureContributionScore
   }));
-  return { training, development: { ...development, trainingRecommendations: recommendations }, planning };
+  const elitePlan: ElitePlan = buildElitePlan(assessment.depthPlayers);
+  return {
+    training,
+    development: { ...development, trainingRecommendations: recommendations },
+    planning,
+    elitePlan
+  };
 }
 
 export async function getSquadPlayersData(
@@ -744,9 +756,36 @@ export function buildAdvancedTrainingOptimizationFromLoadedData(
         academyTalent: academyTalentByPlayer.get(player.playerId)
       })
     );
-  const contexts = [...historicalContexts, ...trialContexts];
+  const contexts = [...historicalContexts, ...trialContexts].map((context) => ({
+    ...context,
+    slotGroup: resolveSlotGroup(
+      context,
+      persistedPlayerMap.get(context.player.playerId),
+      latestSnapshotPlayerMap.get(context.player.playerId)
+    )
+  }));
 
-  return optimizeAdvancedTrainingSlots(contexts, weeklyReport.gameWeek ?? undefined);
+  return optimizeAdvancedTrainingSlots(contexts, weeklyReport.gameWeek ?? undefined, {
+    quotas: advancedSlotQuotas(),
+    maximumAge: ADVANCED_TRAINING_MAX_AGE
+  });
+}
+
+function resolveSlotGroup(
+  context: AdvancedTrainingCandidateContext,
+  persistedPlayer: PersistedPlayer | undefined,
+  snapshotPlayer: PersistedPlayerSnapshot | undefined
+): string {
+  const development = persistedPlayer?.development;
+  const profile =
+    development?.profile ??
+    suggestDevelopmentProfile({
+      playerId: context.player.playerId,
+      age: context.player.age,
+      observedPosition: context.player.position,
+      skills: snapshotPlayer?.skills ?? context.player.skills
+    }).profile;
+  return advancedSlotGroupKey(profile, development?.objective);
 }
 
 export async function getAdvancedTrainingOptimization(

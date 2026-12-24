@@ -5,7 +5,6 @@ import {
 } from "./index.js";
 import {
   DEVELOPMENT_PRIORITY_WEIGHTS,
-  DEVELOPMENT_PROFILES,
   suggestDevelopmentProfile
 } from "../playerDevelopment/index.js";
 import type {
@@ -31,6 +30,7 @@ import type {
   PlayerMarketValueContext,
   PlayerMarketValuePlayerInput
 } from "./types.js";
+import { MARKET_VALUE_PROFILES, toMarketProfile } from "./market-profiles.js";
 
 const VALID_MINIMUM_AGE = 15;
 const VALID_MAXIMUM_AGE = 45;
@@ -254,7 +254,7 @@ export function assessTransferDataQuality(
 ): TransferDataQuality {
   if (transfer.dataQuality) return transfer.dataQuality;
   const profile = resolveTransferProfile(transfer) ?? resolveProfile(target ?? null, null);
-  const profileDef = profile && Object.hasOwn(DEVELOPMENT_PROFILES, profile) ? DEVELOPMENT_PROFILES[profile] : null;
+  const profileDef = profile && Object.hasOwn(MARKET_VALUE_PROFILES, toMarketProfile(profile)) ? MARKET_VALUE_PROFILES[toMarketProfile(profile)] : null;
   const knownSkills = profileDef
     ? profileDef.relevantSkills.filter(
         ({ skill }) => skill !== "stamina" && readSkill(transfer.skills, skill) !== null
@@ -312,7 +312,7 @@ function calculateSkillSimilarity(
   profile: DevelopmentProfile | null,
   config?: MarketCalibrationConfig
 ): number | null {
-  const profileDef = profile && Object.hasOwn(DEVELOPMENT_PROFILES, profile) ? DEVELOPMENT_PROFILES[profile] : null;
+  const profileDef = profile && Object.hasOwn(MARKET_VALUE_PROFILES, toMarketProfile(profile)) ? MARKET_VALUE_PROFILES[toMarketProfile(profile)] : null;
   const relevantSkills = profileDef
     ? profileDef.relevantSkills
     : Object.keys(targetSkills).map((skill) => ({
@@ -392,7 +392,7 @@ function calculateComparableDifferences(
   if (targetPlayer.age !== comparable.age)
     differences.push({ type: "age", target: targetPlayer.age ?? 0, comparable: comparable.age });
   const profile = targetProfile ?? comparableProfile;
-  const profileDef = profile && Object.hasOwn(DEVELOPMENT_PROFILES, profile) ? DEVELOPMENT_PROFILES[profile] : null;
+  const profileDef = profile && Object.hasOwn(MARKET_VALUE_PROFILES, toMarketProfile(profile)) ? MARKET_VALUE_PROFILES[toMarketProfile(profile)] : null;
   if (profileDef) {
     for (const { skill } of profileDef.relevantSkills) {
       if (skill === "stamina") continue;
@@ -418,7 +418,10 @@ function resolveProfile(
   player: PlayerMarketValuePlayerInput | null,
   explicitProfile: DevelopmentProfile | null | undefined
 ): DevelopmentProfile | null {
-  if (explicitProfile && Object.hasOwn(DEVELOPMENT_PROFILES, explicitProfile)) return explicitProfile;
+  if (explicitProfile) {
+    const marketProfile = toMarketProfile(explicitProfile);
+    if (Object.hasOwn(MARKET_VALUE_PROFILES, marketProfile)) return marketProfile;
+  }
   if (!player) return null;
   const developmentPlayer: DevelopmentPlayer = {
     playerId: player.playerId,
@@ -428,15 +431,15 @@ function resolveProfile(
     position: player.position,
     observedPosition: player.observedPosition
   };
-  const suggested = suggestDevelopmentProfile(developmentPlayer).profile;
-  return Object.hasOwn(DEVELOPMENT_PROFILES, suggested) ? suggested : null;
+  const suggested = toMarketProfile(suggestDevelopmentProfile(developmentPlayer).profile);
+  return Object.hasOwn(MARKET_VALUE_PROFILES, suggested) ? suggested : null;
 }
 
 const transferProfileCache = new WeakMap<PlayerTransferRecord, DevelopmentProfile | null>();
 
 function resolveTransferProfile(transfer: PlayerTransferRecord): DevelopmentProfile | null {
-  if (transfer.developmentProfile && Object.hasOwn(DEVELOPMENT_PROFILES, transfer.developmentProfile)) {
-    return transfer.developmentProfile;
+  if (transfer.developmentProfile && Object.hasOwn(MARKET_VALUE_PROFILES, transfer.developmentProfile)) {
+    return toMarketProfile(transfer.developmentProfile);
   }
   const cached = transferProfileCache.get(transfer);
   if (cached !== undefined) return cached;
@@ -683,7 +686,7 @@ function transferFingerprint(transfer: PlayerTransferRecord): string {
 function formationForProfile(profile: DevelopmentProfile | null): Formation | null {
   if (profile === "goalkeeper") return "GK";
   if (profile === "defender") return "DEF";
-  if (profile === "midfielder") return "MID";
+  if (profile === "midfielder" || profile === "winger") return "MID";
   if (profile === "forward") return "ATT";
   return null;
 }

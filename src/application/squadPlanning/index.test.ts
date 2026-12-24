@@ -9,27 +9,27 @@ import {
 import { estimateCurrentTrainingProgress, findFormationSwitchStep } from "./index";
 
 describe("findFormationSwitchStep", () => {
-  it("waits for Core and ignores early steps that do not meet the standard", () => {
+  it("waits for the elite main skills and ignores early steps that do not meet the standard", () => {
     expect(findFormationSwitchStep({
       currentAge: 18,
-      meetsCoreNow: false,
-      points: [{ step: 1, age: 19, meetsCore: false }, { step: 8, age: 23, meetsCore: true }]
+      completesAdvancedNow: false,
+      points: [{ step: 1, age: 19, completesAdvanced: false }, { step: 8, age: 23, completesAdvanced: true }]
     })).toBe(8);
   });
 
-  it("caps the recommendation at age 25 even if Core is reached later", () => {
-    const points = [{ step: 8, age: 24, meetsCore: false }, { step: 10, age: 26, meetsCore: true }];
-    expect(findFormationSwitchStep({ currentAge: 18, meetsCoreNow: false, points })).toBe(8);
+  it("caps the recommendation at age 25 even if elite is reached later", () => {
+    const points = [{ step: 8, age: 24, completesAdvanced: false }, { step: 10, age: 26, completesAdvanced: true }];
+    expect(findFormationSwitchStep({ currentAge: 18, completesAdvancedNow: false, points })).toBe(8);
     expect(findFormationSwitchStep({
-      currentAge: 18, meetsCoreNow: false,
-      points: [...points.slice(0, 1), { step: 9, age: 25, meetsCore: false }, points[1]!]
+      currentAge: 18, completesAdvancedNow: false,
+      points: [...points.slice(0, 1), { step: 9, age: 25, completesAdvanced: false }, points[1]!]
     })).toBe(9);
   });
 
-  it("recommends switching now if the player already meets Core or is 25", () => {
-    expect(findFormationSwitchStep({ currentAge: 22, meetsCoreNow: true, points: [] })).toBe(0);
-    expect(findFormationSwitchStep({ currentAge: 25, meetsCoreNow: false, points: [] })).toBe(0);
-    expect(findFormationSwitchStep({ currentAge: 22, meetsCoreNow: false, points: [] })).toBeNull();
+  it("recommends switching now if the player already has elite main skills or is 25", () => {
+    expect(findFormationSwitchStep({ currentAge: 22, completesAdvancedNow: true, points: [] })).toBe(0);
+    expect(findFormationSwitchStep({ currentAge: 25, completesAdvancedNow: false, points: [] })).toBe(0);
+    expect(findFormationSwitchStep({ currentAge: 22, completesAdvancedNow: false, points: [] })).toBeNull();
   });
 });
 

@@ -17,6 +17,7 @@ import {
 import { invalidateYouthDecisionPlanningCache } from "../youthDecisionEngine/index.js";
 import { invalidateTrainingCache } from "../training/cache.js";
 import {
+  ADVANCED_TRAINING_MAX_AGE,
   assessSquad,
   assessSquadRole,
   analyzeSquadDepth,
@@ -31,7 +32,7 @@ import {
   calculateRequiredTrainingPoints,
   calculateGameWeek,
   getSokkerSeason,
-  meetsCoreSkillStandard,
+  meetsElitePrimaryStandard,
   normalizeSeasonWeek,
   type DevelopmentCurrentSkillProgress,
   type DevelopmentPlayer,
@@ -743,7 +744,7 @@ function createMarketFormationContinuation(
 
   const afterStep = findFormationSwitchStep({
     currentAge: context.age,
-    meetsCoreNow: meetsCoreSkillStandard(context, plan.target.profile),
+    completesAdvancedNow: meetsElitePrimaryStandard(context, plan.target.profile),
     points: advanced.points.map((point) => ({
       step: point.step,
       age:
@@ -752,7 +753,10 @@ function createMarketFormationContinuation(
           : context.age! +
             getSokkerSeason(point.gameWeek) -
             getSokkerSeason(projection.generatedAtGameWeek),
-      meetsCore: meetsCoreSkillStandard({ ...context, skills: point.skills }, plan.target.profile)
+      completesAdvanced: meetsElitePrimaryStandard(
+        { ...context, skills: point.skills },
+        plan.target.profile
+      )
     }))
   });
   if (afterStep === null) return null;
@@ -790,15 +794,15 @@ function createMarketFormationContinuation(
 
 export function findFormationSwitchStep(input: {
   currentAge: number;
-  meetsCoreNow: boolean;
-  points: readonly { step: number; age: number | null; meetsCore: boolean }[];
+  completesAdvancedNow: boolean;
+  points: readonly { step: number; age: number | null; completesAdvanced: boolean }[];
 }): number | null {
-  if (input.meetsCoreNow || input.currentAge >= 25) return 0;
+  if (input.completesAdvancedNow || input.currentAge >= ADVANCED_TRAINING_MAX_AGE) return 0;
 
   let previousStep = 0;
   for (const point of input.points) {
-    if (point.age !== null && point.age > 25) return previousStep;
-    if (point.meetsCore || point.age === 25) return point.step;
+    if (point.age !== null && point.age > ADVANCED_TRAINING_MAX_AGE) return previousStep;
+    if (point.completesAdvanced || point.age === ADVANCED_TRAINING_MAX_AGE) return point.step;
     previousStep = point.step;
   }
   return null;

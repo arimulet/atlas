@@ -1,3 +1,4 @@
+import type { ElitePlan } from "@atlas/domain";
 import type {
   DashboardStatus,
   SquadPlayerPlanningSummary,
@@ -17,6 +18,7 @@ export interface SquadPlanningAssessmentPreview {
 }
 
 export interface SquadProps {
+  elitePlan?: ElitePlan | null;
   onSelectPlayer: (playerId: string) => void;
   onSaveSquadRole: (playerId: string, role: SquadRole | null) => Promise<void>;
   projectionSummaries?: ReadonlyMap<string, PlayerTrainingProjectionSummary>;

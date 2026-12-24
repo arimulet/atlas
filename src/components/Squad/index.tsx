@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { ElitePlanPanel } from "./ElitePlanPanel";
 import type { SquadProps } from "./types";
 import { recommendationLabel } from "@/components/Training/training-intelligence-view-model";
 import { RecentTrainingProgressModal } from "@/components/Training/RecentTrainingProgressModal";
@@ -8,6 +9,7 @@ export { SquadPlanningRoleControl } from "./SquadPlanningRoleControl";
 
 export function Squad({
   currency,
+  elitePlan,
   onSaveSquadRole,
   onSelectPlayer,
   projectionSummaries,
@@ -46,6 +48,10 @@ export function Squad({
           View Recent Progress
         </button>
       </header>
+
+      {trainingStatus === "ready" && elitePlan ? (
+        <ElitePlanPanel plan={elitePlan} onSelectPlayer={onSelectPlayer} />
+      ) : null}
 
       {trainingStatus === "ready" ? (
         <TrainingPlayerTables

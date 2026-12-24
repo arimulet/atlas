@@ -40,7 +40,8 @@ describe("squad planning presentation", () => {
     expect(viewModel.summary.successionRisks).toBe(1);
     expect(profileLabel("goalkeeper")).toBe("Goalkeeper");
     expect(profileLabel("defender")).toBe("Defender");
-    expect(profileLabel("midfielder")).toBe("Midfielder");
+    expect(profileLabel("midfielder")).toBe("Central midfielder");
+    expect(profileLabel("winger")).toBe("Winger");
     expect(roleLabel("core")).toBe("Core");
   });
 

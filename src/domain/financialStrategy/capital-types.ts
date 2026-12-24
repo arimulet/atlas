@@ -25,6 +25,7 @@ export interface FinancialReserve {
     additionalSafetyBufferWeeks: number;
     amountFromPayroll: number | null;
     additionalSafetyBuffer: number | null;
+    cashFloorApplied?: boolean;
   };
   confidence: Confidence;
 }

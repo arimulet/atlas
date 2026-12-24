@@ -15,7 +15,8 @@ const PROFILE_CONFIGS: Record<
 > = {
   goalkeeper: { code: "GK", label: "Goalkeeper" },
   defender: { code: "DEF", label: "Defender" },
-  midfielder: { code: "MID", label: "Midfielder" },
+  midfielder: { code: "MID", label: "Central midfielder" },
+  winger: { code: "MID", label: "Winger" },
   forward: { code: "ATT", label: "Forward" }
 };
 

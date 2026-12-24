@@ -1,6 +1,5 @@
 import {
   DEVELOPMENT_PRIORITY_WEIGHTS,
-  DEVELOPMENT_PROFILES,
   suggestDevelopmentProfile,
   type DevelopmentProfile,
   type DevelopmentPlayer,
@@ -20,6 +19,7 @@ import type {
   SquadMarketValueAssessment,
   SquadMarketValueRankingEntry
 } from "./types.js";
+import { MARKET_VALUE_PROFILES, toMarketProfile } from "./market-profiles.js";
 
 export * from "./constants.js";
 export * from "./types.js";
@@ -41,7 +41,7 @@ export function calculateSkillValue(
   config: PlayerMarketValueConfig = PLAYER_MARKET_VALUE_CONFIG
 ): number {
   const resolvedProfile = profile ?? resolveProfileForPlayer(player).profile;
-  const definition = DEVELOPMENT_PROFILES[resolvedProfile];
+  const definition = MARKET_VALUE_PROFILES[toMarketProfile(resolvedProfile)];
   const totalWeight = definition.relevantSkills.reduce(
     (total, item) => total + DEVELOPMENT_PRIORITY_WEIGHTS[item.priority],
     0
@@ -79,7 +79,7 @@ export function estimatePlayerMarketValue(
   const profile = profileResolution.profile;
   const reasons: PlayerMarketValueReason[] = [];
   const hasValidAge = isValidAge(player.age);
-  const knownRelevantSkills = DEVELOPMENT_PROFILES[profile].relevantSkills.filter(
+  const knownRelevantSkills = MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills.filter(
     ({ skill }) => readSkill(player.skills, skill) !== null
   );
 
@@ -88,7 +88,7 @@ export function estimatePlayerMarketValue(
   }
   if (
     !hasValidAge ||
-    knownRelevantSkills.length < DEVELOPMENT_PROFILES[profile].relevantSkills.length
+    knownRelevantSkills.length < MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills.length
   ) {
     reasons.push({ type: "incomplete_data" });
   }
@@ -207,7 +207,7 @@ export function createMarketValueCalibrationSample(
 ): MarketValueCalibrationSample {
   const profile = resolveProfile(context).profile;
   const primarySkills = Object.fromEntries(
-    DEVELOPMENT_PROFILES[profile].relevantSkills
+    MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills
       .filter((item) => item.priority === "primary")
       .map((item) => {
         const level = readSkill(context.player.skills, item.skill);
@@ -261,8 +261,9 @@ function resolveProfile(context: PlayerMarketValueContext): {
     context.squadAssessment?.profile ??
     context.player.profile ??
     null;
-  if (explicitProfile && Object.hasOwn(DEVELOPMENT_PROFILES, explicitProfile)) {
-    return { profile: explicitProfile, usedFallback: false };
+  const marketProfile = explicitProfile ? toMarketProfile(explicitProfile) : null;
+  if (marketProfile && Object.hasOwn(MARKET_VALUE_PROFILES, marketProfile)) {
+    return { profile: marketProfile, usedFallback: false };
   }
 
   return { ...resolveProfileForPlayer(context.player), usedFallback: true };
@@ -279,8 +280,8 @@ function resolveProfileForPlayer(player: PlayerMarketValuePlayerInput): {
     position: player.position,
     observedPosition: player.observedPosition
   };
-  const suggested = suggestDevelopmentProfile(developmentPlayer).profile;
-  const profile = Object.hasOwn(DEVELOPMENT_PROFILES, suggested) ? suggested : "defender";
+  const suggested = toMarketProfile(suggestDevelopmentProfile(developmentPlayer).profile);
+  const profile = Object.hasOwn(MARKET_VALUE_PROFILES, suggested) ? suggested : "defender";
   return { profile };
 }
 
@@ -300,12 +301,12 @@ function calculateDistributionAdjustment(
   skillValue: number,
   config: PlayerMarketValueConfig
 ): number {
-  const relevant = DEVELOPMENT_PROFILES[profile].relevantSkills
+  const relevant = MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills
     .map(({ skill }) => readSkill(skills, skill))
     .filter((level): level is number => level !== null);
   if (relevant.length === 0 || skillValue <= 0) return 0;
 
-  const coverage = relevant.length / DEVELOPMENT_PROFILES[profile].relevantSkills.length;
+  const coverage = relevant.length / MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills.length;
   const usefulCoverage = relevant.filter((level) => level >= 8).length / relevant.length;
   const balance = 1 - standardDeviation(relevant) / VALID_MAXIMUM_SKILL;
   const quality = clamp(coverage * 0.35 + usefulCoverage * 0.4 + balance * 0.25, 0, 1);
@@ -358,7 +359,7 @@ function calculateConfidence(input: {
   hasValidAge: boolean;
   knownRelevantSkillCount: number;
 }): Confidence {
-  const relevantSkillCount = DEVELOPMENT_PROFILES[input.profile].relevantSkills.length;
+  const relevantSkillCount = MARKET_VALUE_PROFILES[toMarketProfile(input.profile)].relevantSkills.length;
   if (
     input.usedFallback ||
     !input.hasValidAge ||
@@ -388,7 +389,7 @@ function addSkillReasons(
   profile: DevelopmentProfile,
   reasons: PlayerMarketValueReason[]
 ): void {
-  for (const item of DEVELOPMENT_PROFILES[profile].relevantSkills) {
+  for (const item of MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills) {
     const level = readSkill(skills, item.skill);
     if (item.priority === "primary" && level !== null && level >= 13) {
       reasons.push({ type: "elite_primary_skill", skill: item.skill, level });
@@ -397,7 +398,7 @@ function addSkillReasons(
 }
 
 function isStrongDistribution(skills: SkillSet, profile: DevelopmentProfile): boolean {
-  const levels = DEVELOPMENT_PROFILES[profile].relevantSkills
+  const levels = MARKET_VALUE_PROFILES[toMarketProfile(profile)].relevantSkills
     .map(({ skill }) => readSkill(skills, skill))
     .filter((level): level is number => level !== null);
   return levels.length >= 3 && levels.filter((level) => level >= 8).length >= 3;

@@ -133,7 +133,8 @@ const POSITION_TO_PROFILE: Record<string, DevelopmentProfile> = {
   wing_defender: "defender",
   MID: "midfielder",
   midfielder: "midfielder",
-  winger: "midfielder",
+  winger: "winger",
+  WING: "winger",
   ATT: "forward",
   forward: "forward",
   striker: "forward"

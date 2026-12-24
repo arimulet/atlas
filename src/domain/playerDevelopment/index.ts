@@ -21,6 +21,7 @@ import type {
 
 export * from "./profiles.js";
 export * from "./types.js";
+export * from "./squad-standards.js";
 export * from "./training-path-types.js";
 export * from "./training-path.js";
 export * from "./projection-types.js";
@@ -33,9 +34,12 @@ const FORMATION_PROFILE_AFFINITY: Readonly<
 > = {
   GK: { goalkeeper: 3 },
   DEF: { defender: 3 },
-  MID: { midfielder: 3 },
+  MID: { midfielder: 3, winger: 3 },
   ATT: { forward: 3 }
 };
+
+/** Technique must lead playmaking by this much before a midfielder is read as a winger. */
+const WINGER_TECHNIQUE_MARGIN = 2;
 
 const POSITION_TO_FORMATION: Readonly<
   Record<NonNullable<DevelopmentPlayer["observedPosition"]>, Formation>
@@ -109,8 +113,11 @@ export function evaluateDevelopmentProfiles(
   player: DevelopmentPlayer
 ): DevelopmentProfileEvaluation[] {
   const formation = readFormation(player);
+  const isWinger = hasWingerSkillShape(player);
 
-  return DEVELOPMENT_PROFILE_ORDER.map((profile) => {
+  return DEVELOPMENT_PROFILE_ORDER.filter(
+    (profile) => profile !== "winger" || isWinger
+  ).map((profile) => {
     const definition = DEVELOPMENT_PROFILES[profile];
     const relevantSkills = definition.relevantSkills
       .map((item) => ({ ...item, level: readSkill(player, item.skill) }))
@@ -283,6 +290,15 @@ function readManualProfile(
 ): DevelopmentProfile | null {
   if (typeof override === "string") return override;
   return override?.profile ?? null;
+}
+
+function hasWingerSkillShape(player: DevelopmentPlayer): boolean {
+  if (player.observedPosition === "winger") return true;
+  if (readFormation(player) !== "MID") return false;
+  const technique = readSkill(player, "technique") ?? 0;
+  const playmaker = readSkill(player, "playmaker") ?? 0;
+  const striker = readSkill(player, "striker") ?? 0;
+  return striker < technique && technique - playmaker >= WINGER_TECHNIQUE_MARGIN;
 }
 
 function readFormation(player: DevelopmentPlayer): Formation | null {

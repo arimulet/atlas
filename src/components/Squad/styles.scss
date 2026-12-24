@@ -731,3 +731,43 @@
     grid-template-columns: 1fr;
   }
 }
+
+.atlas .atlas-elite-plan {
+  display: grid;
+  gap: 14px;
+}
+
+.atlas .atlas-elite-plan__groups {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.atlas .atlas-elite-plan__group h3 {
+  color: var(--atlas-text-muted);
+  font-size: 0.72rem;
+  margin: 0 0 8px;
+}
+
+.atlas .atlas-elite-plan__group ul {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.atlas .atlas-elite-plan__group li {
+  display: flex;
+  font-size: 0.78rem;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.atlas .atlas-elite-plan__group li strong {
+  text-align: right;
+}
+
+.atlas .atlas-elite-plan__group li .is-over {
+  color: var(--semantic-warning-text);
+}

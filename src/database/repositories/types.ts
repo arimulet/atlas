@@ -1,7 +1,7 @@
 import type { StadiumData } from "@atlas/domain";
 
 export type PersistedDevelopmentProfile =
-  "goalkeeper" | "defender" | "midfielder" | "forward";
+  "goalkeeper" | "defender" | "midfielder" | "winger" | "forward";
 
 export type PersistedDevelopmentSkill =
   "stamina" | "pace" | "technique" | "passing" | "keeper" | "defender" | "playmaker" | "striker";

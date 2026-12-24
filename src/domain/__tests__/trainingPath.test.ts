@@ -74,6 +74,7 @@ function candidate(overrides: Partial<TrainingPathCandidate> = {}): TrainingPath
     estimatedWeeks: 1,
     estimatedAgeAtStep: 18,
     targetPriority: "primary",
+    phase: 0,
     developmentReturnScore: 0.5,
     developmentValue: 0.4,
     pathScore: DEVELOPMENT_PRIORITY_WEIGHTS.primary * 0.5,

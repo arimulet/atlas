@@ -70,6 +70,8 @@ export interface TrainingPathCandidate {
   estimatedWeeks: number;
   estimatedAgeAtStep: number;
   targetPriority: DevelopmentPriority;
+  /** 0 reaches Core, 1 reaches elite main skills, 2 adds complements. */
+  phase: number;
   developmentReturnScore: number;
   developmentValue: number;
   pathScore: number;

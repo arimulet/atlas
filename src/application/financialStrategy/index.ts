@@ -1,4 +1,4 @@
-import { MongoClubRepository, MongoSnapshotRepository } from "@atlas/database";
+import { MongoClubRepository, MongoCountryRepository, MongoSnapshotRepository } from "@atlas/database";
 import {
   assessClubFinancialPosition,
   buildClubFinancialPosition,
@@ -12,6 +12,7 @@ import {
 import { getSquadAssessment } from "../squadPlanning/index.js";
 import type { SquadAssessmentData } from "../squadPlanning/types.js";
 import type { ClubId } from "../types.js";
+import { convertWageCurrency } from "./wage-currency.js";
 import { financialCacheVersion, invalidateFinancialAssessmentCache } from "./cache-version.js";
 import { measureActionQueue, recordActionQueueCache } from "../action-queue-timing.js";
 
@@ -68,16 +69,17 @@ export async function getClubFinancialContext(clubId: ClubId): Promise<Financial
   const club = await measureActionQueue("financial_club", () => clubRepository.findById(clubId.toString()));
   if (!club) throw new Error(`Club not found: ${clubId}`);
 
-  const [latest, squadAssessment] = await Promise.all([
+  const [latest, squadAssessment, minimumCashReserve] = await Promise.all([
     measureActionQueue("financial_snapshot", () => snapshotRepository.findLatestByClub(club.clubId)),
-    getSquadAssessment(clubId)
+    getSquadAssessment(clubId),
+    resolveMinimumCashReserve(club.currency)
   ]);
   const roleByPlayer = new Map(
     squadAssessment.players.map((player) => [player.playerId, player.role] as const)
   );
 
   return {
-    club: { budget: club.budget, currency: club.currency },
+    club: { budget: club.budget, currency: club.currency, minimumCashReserve },
     players: (latest?.players ?? []).map((player) => ({
       playerId: player.playerId,
       wage: player.wage,
@@ -97,6 +99,16 @@ export async function getClubFinancialContext(clubId: ClubId): Promise<Financial
       .filter((projection): projection is NonNullable<typeof projection> => projection !== null),
     squadPlayerCount: latest?.players.length ?? 0
   };
+}
+
+const MINIMUM_CASH_RESERVE_USD = 4_000_000;
+const USD_CURRENCY_NAMES = ["u$s", "USD"];
+
+/** Returns null when the exchange rate is unknown, which leaves only the payroll reserve. */
+async function resolveMinimumCashReserve(currency: string): Promise<number | null> {
+  if (USD_CURRENCY_NAMES.includes(currency)) return MINIMUM_CASH_RESERVE_USD;
+  const countries = await new MongoCountryRepository().getAll().catch(() => []);
+  return convertWageCurrency(MINIMUM_CASH_RESERVE_USD, "u$s", currency, countries);
 }
 
 function buildSquadMarketValueAssessment(

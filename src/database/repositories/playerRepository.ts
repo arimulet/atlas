@@ -31,7 +31,7 @@ function inferPositionFromSkills(skills?: Record<string, number> | null): "GK" |
     }).profile;
     if (profile === "goalkeeper") return "GK";
     if (profile === "defender") return "DEF";
-    if (profile === "midfielder") return "MID";
+    if (profile === "midfielder" || profile === "winger") return "MID";
     return "ATT";
   } catch {
     return "MID";

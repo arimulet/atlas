@@ -24,6 +24,7 @@ import {
 } from "./constants.js";
 import type {
   AdvancedSlotEvaluation,
+  AdvancedSlotPlanOptions,
   AdvancedSlotReason,
   AdvancedSlotReplacement,
   AdvancedSlotScoreInput,
@@ -63,7 +64,8 @@ const TRAINING_SKILL_BY_DEVELOPMENT_SKILL: Readonly<Record<DevelopmentSkill, Pla
 
 export function optimizeAdvancedTrainingSlots(
   contexts: readonly AdvancedTrainingCandidateContext[],
-  gameWeek?: number
+  gameWeek?: number,
+  slotPlan?: AdvancedSlotPlanOptions
 ): AdvancedTrainingOptimization {
   const resolvedGameWeek = gameWeek ?? latestGameWeek(contexts);
   const candidates = contexts.map((context) => evaluateCandidate(context, resolvedGameWeek));
@@ -74,12 +76,14 @@ export function optimizeAdvancedTrainingSlots(
     .sort(compareCandidates)
     .slice(0, ADVANCED_TRAINING_SLOT_COUNT)
     .map((candidate) => candidate.evaluation.playerId);
-  const recommendedIds = selectOperationalAdvancedPlayers(candidates, eligible, idealIds);
+  const recommendedIds = slotPlan
+    ? selectPlannedAdvancedPlayers(eligible, slotPlan)
+    : selectOperationalAdvancedPlayers(candidates, eligible, idealIds);
   const operationalRanking = ranking.map((entry) => ({
     ...entry,
     recommendedAdvanced: recommendedIds.includes(entry.playerId)
   }));
-  const replacements = buildReplacements(candidates, recommendedIds);
+  const replacements = buildReplacements(candidates, recommendedIds, slotPlan);
   const recommendations = candidates.map((candidate) =>
     buildPlayerRecommendation(candidate, recommendedIds, operationalRanking, replacements)
   );
@@ -565,6 +569,64 @@ function selectOperationalAdvancedPlayers(
   return selected.slice(0, ADVANCED_TRAINING_SLOT_COUNT);
 }
 
+/**
+ * Fills each group up to its quota. Current trainees keep their place until a planned
+ * candidate needs it: first from players over the age limit, then from groups over quota,
+ * and otherwise only from a weaker player of the same group.
+ */
+function selectPlannedAdvancedPlayers(
+  eligible: readonly EvaluatedCandidate[],
+  slotPlan: AdvancedSlotPlanOptions
+): number[] {
+  const selected = eligible
+    .filter((candidate) => candidate.currentlyAdvanced)
+    .sort(compareCandidates)
+    .slice(0, ADVANCED_TRAINING_SLOT_COUNT);
+  const groupOf = (candidate: EvaluatedCandidate) => candidate.context.slotGroup ?? "";
+  const quotaOf = (candidate: EvaluatedCandidate) => slotPlan.quotas[groupOf(candidate)] ?? 0;
+  const isOverAge = (candidate: EvaluatedCandidate) =>
+    candidate.context.player.age >= slotPlan.maximumAge;
+  const activeInGroup = (group: string) =>
+    selected.filter((candidate) => groupOf(candidate) === group && !isOverAge(candidate));
+  const isReplaceable = (candidate: EvaluatedCandidate) =>
+    isOverAge(candidate) || activeInGroup(groupOf(candidate)).length > quotaOf(candidate);
+  let trialCount = selected.filter((candidate) => candidate.isTrial).length;
+
+  const incoming = eligible
+    .filter(
+      (candidate) =>
+        !candidate.currentlyAdvanced &&
+        !isOverAge(candidate) &&
+        quotaOf(candidate) > 0 &&
+        candidate.evaluation.advancedScore !== null &&
+        (candidate.isTrial || candidate.confidence !== "low")
+    )
+    .sort(compareCandidates);
+
+  for (const candidate of incoming) {
+    if (candidate.isTrial && trialCount >= ADVANCED_SLOT_MAX_TRIALS) continue;
+    const group = activeInGroup(groupOf(candidate));
+    const hasOpenPlace = group.length < quotaOf(candidate);
+
+    if (hasOpenPlace && selected.length < ADVANCED_TRAINING_SLOT_COUNT) {
+      selected.push(candidate);
+    } else {
+      const weakestFirst = [...selected].sort(compareCandidates).reverse();
+      const outgoing = hasOpenPlace
+        ? (weakestFirst.find(isOverAge) ?? weakestFirst.find(isReplaceable))
+        : weakestFirst.find(
+            (current) => group.includes(current) && shouldReplace(current, candidate)
+          );
+      if (!outgoing) continue;
+      if (outgoing.isTrial) trialCount -= 1;
+      selected[selected.indexOf(outgoing)] = candidate;
+    }
+    if (candidate.isTrial) trialCount += 1;
+  }
+
+  return selected.map((candidate) => candidate.evaluation.playerId);
+}
+
 function shouldReplace(current: EvaluatedCandidate, candidate: EvaluatedCandidate): boolean {
   if (
     current.evaluation.advancedScore === null ||
@@ -583,7 +645,8 @@ function shouldReplace(current: EvaluatedCandidate, candidate: EvaluatedCandidat
 
 function buildReplacements(
   candidates: readonly EvaluatedCandidate[],
-  recommendedIds: readonly number[]
+  recommendedIds: readonly number[],
+  slotPlan?: AdvancedSlotPlanOptions
 ): AdvancedSlotReplacement[] {
   const promoted = candidates
     .filter(
@@ -620,7 +683,8 @@ function buildReplacements(
     const replacementThreshold = promote.isTrial
       ? ADVANCED_SLOT_TRIAL_REPLACEMENT_THRESHOLD
       : ADVANCED_SLOT_REPLACEMENT_THRESHOLD;
-    if (scoreDifference <= replacementThreshold) {
+    // A slot plan can replace a stronger player who is out of quota or over the age limit.
+    if (!slotPlan && scoreDifference <= replacementThreshold) {
       continue;
     }
 

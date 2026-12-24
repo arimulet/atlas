@@ -11,6 +11,7 @@ import {
   syncSokker,
   type ActiveClubInfo
 } from "@/api";
+import type { ElitePlan } from "@atlas/domain";
 import type {
   DashboardStatus,
   ImportResponse,
@@ -64,6 +65,7 @@ export function SquadClientView({
   const [playerDevelopment, setPlayerDevelopment] = useState<PlayerDevelopment | null>(null);
   const [squadPlanningStatus, setSquadPlanningStatus] = useState<DashboardStatus>("idle");
   const [squadPlanning, setSquadPlanning] = useState<SquadPlanningAssessmentPreview | null>(null);
+  const [elitePlan, setElitePlan] = useState<ElitePlan | null>(null);
   const [marketValueStatus, setMarketValueStatus] = useState<DashboardStatus>("idle");
   const [marketValuePlayers, setMarketValuePlayers] = useState<TrainingPageData["players"]>([]);
   const [marketValuePlanning, setMarketValuePlanning] = useState<Pick<
@@ -82,13 +84,14 @@ export function SquadClientView({
 
   const applySquadPlayersPayload = useCallback(
     (payload: Awaited<ReturnType<typeof fetchSquadPlayers>>) => {
-      const { development: dev, training: train, planning } = payload;
+      const { development: dev, training: train, planning, elitePlan: plan } = payload;
       setWeeklyTrainingIntelligence(
         dev.trainingRecommendations ? { recommendations: dev.trainingRecommendations } : null
       );
       setPlayerDevelopment(dev);
       setTraining(train);
       setSquadPlanning({ assessment: { depthPlayers: planning } });
+      setElitePlan(plan ?? null);
       setSquadPlanningStatus("ready");
       setTrainingStatus("ready");
     },
@@ -124,6 +127,7 @@ export function SquadClientView({
       setPlayerDevelopment(null);
       setTraining(null);
       setSquadPlanning(null);
+      setElitePlan(null);
       setSquadPlanningStatus("error");
       setTrainingDiagnostic(null);
       setWeeklyTrainingIntelligence(null);
@@ -135,6 +139,7 @@ export function SquadClientView({
     if (!isAuthenticated && !authLoading) {
       setPlayerDevelopment(null);
       setSquadPlanning(null);
+      setElitePlan(null);
       setSquadPlanningStatus("idle");
       setMarketValuePlayers([]);
       setMarketValuePlanning(null);
@@ -268,6 +273,7 @@ export function SquadClientView({
       ) : (
         <Squad
           currency={currency}
+          elitePlan={elitePlan}
           onSelectPlayer={handleSelectPlayer}
           onSaveSquadRole={handleSaveSquadRole}
           projectionSummaries={projectionSummaries}

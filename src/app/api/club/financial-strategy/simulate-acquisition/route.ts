@@ -5,7 +5,7 @@ import { getEffectiveClubId, handleApiError, jsonResponse } from "@/lib/api-help
 
 const simulateAcquisitionInputSchema = z
   .object({
-    targetPosition: z.enum(["GK", "DEF", "MID", "ATT"]).optional(),
+    targetPosition: z.enum(["GK", "DEF", "MID", "WING", "ATT"]).optional(),
     targetLevels: z
       .partialRecord(
         z.enum(["keeper", "defender", "playmaker", "striker", "pace", "technique", "passing"]),

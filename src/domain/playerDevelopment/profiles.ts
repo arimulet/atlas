@@ -18,7 +18,7 @@ export const DEVELOPMENT_PROFILES: Readonly<
   goalkeeper: {
     id: "goalkeeper",
     relevantSkills: [
-      { skill: "keeper", priority: "primary", defaultTargetLevel: 17 },
+      { skill: "keeper", priority: "primary", defaultTargetLevel: 18 },
       { skill: "pace", priority: "primary", defaultTargetLevel: 16 },
       { skill: "passing", priority: "supporting", defaultTargetLevel: 13 }
     ]
@@ -26,10 +26,11 @@ export const DEVELOPMENT_PROFILES: Readonly<
   defender: {
     id: "defender",
     relevantSkills: [
-      { skill: "defender", priority: "primary", defaultTargetLevel: 17 },
+      { skill: "defender", priority: "primary", defaultTargetLevel: 18 },
       { skill: "pace", priority: "primary", defaultTargetLevel: 17 },
-      { skill: "technique", priority: "secondary", defaultTargetLevel: 14 },
-      { skill: "passing", priority: "supporting", defaultTargetLevel: 13 }
+      { skill: "technique", priority: "secondary", defaultTargetLevel: 16 },
+      { skill: "passing", priority: "supporting", defaultTargetLevel: 14 },
+      { skill: "playmaker", priority: "supporting", defaultTargetLevel: 13 }
     ]
   },
   midfielder: {
@@ -37,17 +38,27 @@ export const DEVELOPMENT_PROFILES: Readonly<
     relevantSkills: [
       { skill: "playmaker", priority: "primary", defaultTargetLevel: 17 },
       { skill: "passing", priority: "primary", defaultTargetLevel: 17 },
-      { skill: "pace", priority: "primary", defaultTargetLevel: 17 },
+      { skill: "pace", priority: "primary", defaultTargetLevel: 16 },
       { skill: "technique", priority: "secondary", defaultTargetLevel: 16 }
+    ]
+  },
+  winger: {
+    id: "winger",
+    relevantSkills: [
+      { skill: "pace", priority: "primary", defaultTargetLevel: 18 },
+      { skill: "technique", priority: "primary", defaultTargetLevel: 17 },
+      { skill: "passing", priority: "primary", defaultTargetLevel: 17 },
+      { skill: "playmaker", priority: "secondary", defaultTargetLevel: 16 }
     ]
   },
   forward: {
     id: "forward",
     relevantSkills: [
-      { skill: "striker", priority: "primary", defaultTargetLevel: 17 },
+      { skill: "striker", priority: "primary", defaultTargetLevel: 18 },
       { skill: "pace", priority: "primary", defaultTargetLevel: 17 },
       { skill: "technique", priority: "primary", defaultTargetLevel: 17 },
-      { skill: "passing", priority: "supporting", defaultTargetLevel: 13 }
+      { skill: "passing", priority: "supporting", defaultTargetLevel: 13 },
+      { skill: "playmaker", priority: "supporting", defaultTargetLevel: 12 }
     ]
   }
 };
@@ -56,6 +67,7 @@ export const DEVELOPMENT_PROFILE_ORDER: readonly DevelopmentProfile[] = [
   "goalkeeper",
   "defender",
   "midfielder",
+  "winger",
   "forward"
 ];
 
@@ -65,6 +77,7 @@ export const DEVELOPMENT_PROFILE_SIGNATURE_SKILLS: Readonly<
   goalkeeper: "keeper",
   defender: "defender",
   midfielder: "playmaker",
+  winger: "technique",
   forward: "striker"
 };
 
@@ -72,5 +85,6 @@ export const DEVELOPMENT_PROFILE_SIGNATURE_BONUSES: Readonly<Record<DevelopmentP
   goalkeeper: 2.5,
   defender: 1.5,
   midfielder: 1.5,
+  winger: 1.5,
   forward: 2.5
 };
