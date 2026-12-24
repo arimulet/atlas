@@ -905,6 +905,7 @@ function toStrategyReason(
     return { type: "profile_overstocked", profile: profileForCandidate(candidate) };
   if (reason.type === "low_strategic_importance")
     return { type: "asset_has_low_strategic_importance", playerId: candidate.playerId };
+  if (reason.type === "core_asset") return { type: "core_asset", playerId: candidate.playerId };
   if (reason.type === "missing_successor")
     return { type: "no_ready_successor", playerId: candidate.playerId };
   if (reason.type === "strong_profile_need")

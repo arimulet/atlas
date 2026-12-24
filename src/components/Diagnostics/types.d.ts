@@ -10,6 +10,7 @@ import type { TrainingDiagnostic } from "@/app/view-models/training-view-model";
 export interface DiagnosticsProps {
   dashboardStatus: DashboardStatus;
   development: PlayerDevelopment | null;
+  onRetry: () => void;
   onSelectPlayer: (playerId: string) => void;
   training: TrainingPageData | null;
   trainingDiagnostic: TrainingDiagnostic | null;

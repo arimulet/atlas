@@ -40,6 +40,7 @@ export function PlayerDecisionsClientView({
   const currency = activeClub?.currency ?? null;
 
   const [isSokkerImportOpen, setIsSokkerImportOpen] = useState(false);
+  const [dataVersion, setDataVersion] = useState(0);
 
   const handleSokkerImport = useCallback(
     async (credentials: SokkerImportCredentials) => {
@@ -56,6 +57,7 @@ export function PlayerDecisionsClientView({
 
       if (body.importResult.clubId) {
         await refreshClub();
+        setDataVersion((current) => current + 1);
         setIsSokkerImportOpen(false);
       }
 
@@ -109,6 +111,7 @@ export function PlayerDecisionsClientView({
       <PlayerDecisions
         clubId={clubId}
         currency={currency}
+        dataVersion={dataVersion}
         onSelectPlayer={handleSelectPlayer}
       />
     </AppShell>

@@ -242,6 +242,26 @@ describe("simulatePlayerAcquisition", () => {
     expect(result.financial.safety).toBe("acceptable");
   });
 
+  it("exposes the cash shortfall when the fee exceeds current cash", () => {
+    const assessment = mockFinancialAssessment();
+    const result = simulatePlayerAcquisition(
+      {
+        financialAssessment: assessment,
+        squadDepth: mockSquadDepth(),
+        squadPlanning: mockSquadPlanning()
+      },
+      {
+        amount: 15_000_000,
+        weeklyWage: 50_000,
+        age: 24,
+        position: "DEF"
+      }
+    );
+
+    expect(result.financial.postInvestmentCash).toBe(-5_000_000);
+    expect(result.financial.safety).toBe("unsafe");
+  });
+
   it("detects high need when position is in critical depth deficit", () => {
     const assessment = mockFinancialAssessment();
     const result = simulatePlayerAcquisition(

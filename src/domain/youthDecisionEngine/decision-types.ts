@@ -35,6 +35,7 @@ export type YouthDecisionReason =
   | { type: "low_development_upside" }
   | { type: "low_economic_value" }
   | { type: "insufficient_evidence" }
+  | { type: "no_clear_signal" }
   | { type: "insufficient_training_snapshots" };
 
 export type YouthDecisionRisk =

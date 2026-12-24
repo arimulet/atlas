@@ -43,6 +43,7 @@ export type FinancialStrategyReason =
   | { type: "profile_overstocked"; profile: DevelopmentProfile }
   | { type: "asset_has_high_market_value"; playerId: number }
   | { type: "asset_has_low_strategic_importance"; playerId: number }
+  | { type: "core_asset"; playerId: number }
   | { type: "no_ready_successor"; playerId: number }
   | { type: "strong_short_term_value_growth"; playerId: number }
   | { type: "advanced_resource_conflict"; playerId: number }

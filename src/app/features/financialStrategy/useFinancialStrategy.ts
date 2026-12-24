@@ -46,6 +46,7 @@ export interface FinancialStrategyState {
     targetLevels: NonNullable<PlayerAcquisitionSimulationInput["targetLevels"]>,
     targetPosition: NonNullable<PlayerAcquisitionSimulationInput["targetPosition"]>
   ) => Promise<PlayerAcquisitionSimulationResult>;
+  clearAcquisitionResult: () => void;
   lookupPlayer: (playerId: number) => Promise<PlayerLookupResult>;
 }
 
@@ -66,6 +67,19 @@ export function useFinancialStrategy({
     useState<PlayerAcquisitionSimulationResult | null>(null);
   const [isSimulatingAcquisition, setIsSimulatingAcquisition] = useState(false);
   const lastAcquisitionInput = useRef<PlayerAcquisitionSimulationInput | null>(null);
+  const acquisitionRequestId = useRef(0);
+
+  const clearAcquisitionResult = useCallback(() => {
+    // Invalidate any request in flight so it cannot restore a discarded result.
+    acquisitionRequestId.current += 1;
+    lastAcquisitionInput.current = null;
+    setAcquisitionResultRaw(null);
+    setIsSimulatingAcquisition(false);
+  }, []);
+
+  useEffect(() => {
+    clearAcquisitionResult();
+  }, [clearAcquisitionResult, clubId, refreshKey]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -115,14 +129,17 @@ export function useFinancialStrategy({
 
   const simulateAcquisition = useCallback(
     async (input: PlayerAcquisitionSimulationInput): Promise<PlayerAcquisitionSimulationResult> => {
+      const requestId = ++acquisitionRequestId.current;
       setIsSimulatingAcquisition(true);
       try {
         const result = await fetchAcquisitionSimulation(input);
-        lastAcquisitionInput.current = input;
-        setAcquisitionResultRaw(result);
+        if (requestId === acquisitionRequestId.current) {
+          lastAcquisitionInput.current = input;
+          setAcquisitionResultRaw(result);
+        }
         return result;
       } finally {
-        setIsSimulatingAcquisition(false);
+        if (requestId === acquisitionRequestId.current) setIsSimulatingAcquisition(false);
       }
     },
     []
@@ -169,6 +186,7 @@ export function useFinancialStrategy({
     simulateInvestment,
     simulateAcquisition,
     recalculateAcquisitionTargets,
+    clearAcquisitionResult,
     lookupPlayer: handleLookupPlayer
   };
 }

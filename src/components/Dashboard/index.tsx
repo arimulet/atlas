@@ -1,15 +1,15 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import type {
-  ClubDashboardDevelopmentPlayer,
-  ClubDashboardYouthPipelinePlayer,
-  DashboardStatus,
-  RealYouthAcademyPlayerPlan,
-  Severity
-} from "@atlas/web/app/types";
+import type { DashboardStatus, Severity } from "@atlas/web/app/types";
 import type { DashboardProps } from "./types";
 import { ActionQueuePanel } from "./ActionQueuePanel";
 import { createActionQueueItems } from "./action-queue-view-model";
+import {
+  buildWatchPlayers,
+  visibleWatchPlayers,
+  WATCH_PLAYERS_INITIAL_LIMIT,
+  type WatchPlayer
+} from "./watch-players-view-model";
 import { SquadPlanningSections, planningConfidenceWarning } from "../Squad/SquadPlanningSections";
 import { createSquadPlanningViewModel } from "../Squad/squad-planning-view-model";
 import { CountryNameFlag } from "@/components/CountryNameFlag";
@@ -17,22 +17,6 @@ import { PlayerLink } from "@/components/PlayerLink";
 import { registerPlayerCountries } from "@/context/PlayerCountryContext";
 
 type Priority = "High" | "Medium" | "Low";
-
-interface WatchPlayer {
-  id: string;
-  playerId: string | null;
-  name: string;
-  countryName?: string | null;
-  reasons: string[];
-  severity: Severity;
-}
-
-const severityOrder: Record<Severity, number> = {
-  high: 4,
-  medium: 3,
-  low: 2,
-  info: 1
-};
 
 export function Dashboard({
   dashboard,
@@ -118,6 +102,9 @@ function PlayersToWatchPanel({
   status,
   youthStatus
 }: PlayersToWatchPanelProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const visiblePlayers = visibleWatchPlayers(players, isExpanded);
+  const hiddenCount = Math.max(0, players.length - WATCH_PLAYERS_INITIAL_LIMIT);
   const isLoading = status === "loading" || youthStatus === "loading";
   const hasError = status === "error" || youthStatus === "error";
   const hasData = status === "ready" || youthStatus === "ready";
@@ -144,7 +131,7 @@ function PlayersToWatchPanel({
             <span role="columnheader">Reason</span>
             <span role="columnheader">Priority</span>
           </div>
-          {players.map((player) => (
+          {visiblePlayers.map((player) => (
             <div className="atlas-dashboard-watch-row" role="row" key={player.id}>
               <strong role="cell">
                 {player.playerId ? (
@@ -167,6 +154,16 @@ function PlayersToWatchPanel({
             </div>
           ))}
         </div>
+      ) : null}
+      {hasData && hiddenCount > 0 ? (
+        <button
+          aria-expanded={isExpanded}
+          className="atlas-dashboard-panel__toggle"
+          onClick={() => setIsExpanded((current) => !current)}
+          type="button"
+        >
+          {isExpanded ? "Show top players" : `View all players (${hiddenCount} more)`}
+        </button>
       ) : null}
     </section>
   );
@@ -204,107 +201,6 @@ function PriorityBadge({ severity }: PriorityBadgeProps) {
       {priorityFromSeverity(severity)}
     </span>
   );
-}
-
-function buildWatchPlayers(
-  dashboard: DashboardProps["dashboard"],
-  youthAcademy: DashboardProps["youthAcademy"]
-): WatchPlayer[] {
-  const players = new Map<string, WatchPlayer>();
-
-  for (const player of dashboard?.developmentSummary.inferred.highlightedPlayers ?? []) {
-    addWatchPlayer(players, {
-      id: player.playerId ?? player.name.toLocaleLowerCase(),
-      playerId: player.playerId,
-      name: player.name,
-      reasons: [developmentReason(player)],
-      severity: player.severity
-    });
-  }
-
-  for (const player of dashboard?.youthPipelineSummary.inferred.highlightedPlayers ?? []) {
-    addWatchPlayer(players, {
-      id: player.playerId ?? player.name.toLocaleLowerCase(),
-      playerId: player.playerId,
-      name: player.name,
-      reasons: [youthPipelineReason(player)],
-      severity: player.severity
-    });
-  }
-
-  for (const player of youthAcademy?.derived.players ?? []) {
-    if (player.category === "follow_up" || player.category === "insufficient_data") {
-      continue;
-    }
-
-    addWatchPlayer(players, {
-      id: player.id,
-      playerId: null,
-      name: player.name,
-      countryName: player.countryName ?? null,
-      reasons: [academyReason(player)],
-      severity: player.severity
-    });
-  }
-
-  return [...players.values()].sort(compareWatchPlayers).slice(0, 8);
-}
-
-function addWatchPlayer(players: Map<string, WatchPlayer>, incoming: WatchPlayer) {
-  const existing = players.get(incoming.id);
-
-  if (!existing) {
-    players.set(incoming.id, incoming);
-    return;
-  }
-
-  existing.reasons = [...new Set([...existing.reasons, ...incoming.reasons])];
-  existing.playerId ??= incoming.playerId;
-  existing.countryName ??= incoming.countryName;
-  if (severityOrder[incoming.severity] > severityOrder[existing.severity]) {
-    existing.severity = incoming.severity;
-  }
-}
-
-function compareWatchPlayers(left: WatchPlayer, right: WatchPlayer) {
-  return (
-    severityOrder[right.severity] - severityOrder[left.severity] ||
-    left.name.localeCompare(right.name)
-  );
-}
-
-function developmentReason(player: ClubDashboardDevelopmentPlayer) {
-  const reasons: Record<ClubDashboardDevelopmentPlayer["signal"], string> = {
-    improvement: "Development improving",
-    stagnation: "Development stagnation",
-    decline: "Development decline",
-    insufficient_data: "Insufficient development data"
-  };
-
-  return reasons[player.signal];
-}
-
-function youthPipelineReason(player: ClubDashboardYouthPipelinePlayer) {
-  const reasons: Record<ClubDashboardYouthPipelinePlayer["signal"], string> = {
-    standout_prospect: "Youth prospect",
-    follow_up: "Youth follow-up",
-    stagnation_risk: "Youth stagnation risk",
-    insufficient_data: "Insufficient youth data"
-  };
-
-  return reasons[player.signal];
-}
-
-function academyReason(player: RealYouthAcademyPlayerPlan) {
-  const reasons: Record<RealYouthAcademyPlayerPlan["category"], string> = {
-    standout_prospect: "Youth prospect",
-    ready_for_promotion: "Ready for promotion",
-    follow_up: "Youth follow-up",
-    stagnation_risk: "Youth stagnation risk",
-    insufficient_data: "Insufficient youth data"
-  };
-
-  return reasons[player.category];
 }
 
 function priorityFromSeverity(severity: Severity): Priority {

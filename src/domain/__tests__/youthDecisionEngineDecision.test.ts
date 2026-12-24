@@ -237,6 +237,21 @@ describe("Youth Decision Recommendations", () => {
     expect(recommendation.reasons).toContainEqual({ type: "insufficient_evidence" });
   });
 
+  it("does not report missing evidence when the signals are only inconclusive", () => {
+    const recommendation = recommendYouthDecision(
+      context({
+        prospect: prospect(player(), { prospectScore: 0.5, confidence: "high" }),
+        opportunity: opportunity({ clubFitScore: 0.45, developmentOpportunityScore: 0.45 }),
+        marketValue: null,
+        marketProjection: null
+      })
+    );
+
+    expect(recommendation.decision).toBe("unknown");
+    expect(recommendation.reasons[0]).toEqual({ type: "no_clear_signal" });
+    expect(recommendation.reasons).not.toContainEqual({ type: "insufficient_evidence" });
+  });
+
   it("returns hold when training snapshots are insufficient", () => {
     const recommendation = recommendYouthDecision(
       context({

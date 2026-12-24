@@ -59,3 +59,10 @@ export const STAND_TYPE_LABELS: Record<StandType, string> = {
   2: "Benches",
   3: "Seats"
 };
+
+export const MAX_STAND_CAPACITY = 50000;
+
+export function clampStandCapacity(size: number): number {
+  if (Number.isNaN(size)) return 0;
+  return Math.max(0, Math.min(MAX_STAND_CAPACITY, size));
+}

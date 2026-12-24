@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckCircle2, Info, Search, Sliders } from "lucide-react";
 import { formatMoney } from "@/app/formatters";
 import { formatSokkerSkill, skillLevelLabelEn } from "@/app/view-models/skill-level-label";
@@ -85,6 +85,21 @@ export function InvestmentSimulator({
   } | null>(null);
   const [lookupMessage, setLookupMessage] = useState<string | null>(null);
 
+  const [simulationError, setSimulationError] = useState<string | null>(null);
+  const inputRevision = useRef(0);
+
+  const discardSimulation = () => {
+    inputRevision.current += 1;
+    setSimulationError(null);
+    financialStrategy.clearAcquisitionResult();
+  };
+
+  const handleTabChange = (nextTab: "id" | "manual") => {
+    if (nextTab === tab) return;
+    discardSimulation();
+    setTab(nextTab);
+  };
+
   // Manual Form fields
   const [age, setAge] = useState("18");
   const [skills, setSkills] = useState<Record<string, number>>({
@@ -103,6 +118,7 @@ export function InvestmentSimulator({
   const handleSearchPlayer = async () => {
     const id = Number(playerIdInput);
     if (!Number.isInteger(id) || id <= 0) return;
+    discardSimulation();
     setIsSearchingPlayer(true);
     setLookupMessage(null);
     try {
@@ -125,7 +141,22 @@ export function InvestmentSimulator({
   const handleSkillChange = (key: string, value: string) => {
     const maximum = key === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL;
     const num = Math.max(0, Math.min(maximum, Number(value) || 0));
+    discardSimulation();
     setSkills((prev) => ({ ...prev, [key]: num }));
+  };
+
+  const runSimulation = async (
+    input: Parameters<FinancialStrategyState["simulateAcquisition"]>[0]
+  ) => {
+    discardSimulation();
+    const revision = inputRevision.current;
+    try {
+      await financialStrategy.simulateAcquisition(input);
+    } catch {
+      if (revision === inputRevision.current) {
+        setSimulationError("Unable to run the simulation. Please try again.");
+      }
+    }
   };
 
   const handleSimulate = async () => {
@@ -136,16 +167,17 @@ export function InvestmentSimulator({
       const player = loadedPlayer;
       if (!player || player.playerId !== id) return;
 
-      void financialStrategy.simulateAcquisition({
+      await runSimulation({
         playerId: id,
         name: player?.name,
         age: player?.age ?? null,
         position: player?.position ?? null,
         skills: player?.skills ?? {},
-        weeklyWage: player?.wage ?? null
+        weeklyWage: player?.wage ?? null,
+        weeklyWageCurrency: player?.wageCurrency ?? null
       });
     } else {
-      void financialStrategy.simulateAcquisition({
+      await runSimulation({
         position: calculatedPosition,
         age: Number(age) || 18,
         skills
@@ -164,14 +196,14 @@ export function InvestmentSimulator({
         <button
           type="button"
           className={`atlas-finances-simulator-tab${tab === "id" ? " is-active" : ""}`}
-          onClick={() => setTab("id")}
+          onClick={() => handleTabChange("id")}
         >
           <Search size={14} /> Search by Player ID
         </button>
         <button
           type="button"
           className={`atlas-finances-simulator-tab${tab === "manual" ? " is-active" : ""}`}
-          onClick={() => setTab("manual")}
+          onClick={() => handleTabChange("manual")}
         >
           <Sliders size={14} /> Manual Skill Entry
         </button>
@@ -189,7 +221,7 @@ export function InvestmentSimulator({
                     min="1"
                     placeholder="e.g. 345678"
                     value={playerIdInput}
-                    onChange={(e) => { setPlayerIdInput(e.target.value); setLoadedPlayer(null); setLookupMessage(null); }}
+                    onChange={(e) => { discardSimulation(); setPlayerIdInput(e.target.value); setLoadedPlayer(null); setLookupMessage(null); }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
@@ -300,7 +332,10 @@ export function InvestmentSimulator({
                     min="15"
                     max="40"
                     value={age}
-                    onChange={(e) => setAge(e.target.value)}
+                    onChange={(e) => {
+                      discardSimulation();
+                      setAge(e.target.value);
+                    }}
                     placeholder="18"
                   />
                 </label>
@@ -354,6 +389,12 @@ export function InvestmentSimulator({
           </div>
         )}
       </div>
+
+      {simulationError ? (
+        <p className="atlas-finances-panel__message is-error" role="alert">
+          {simulationError}
+        </p>
+      ) : null}
 
       {result ? (
         <div className="atlas-finances-simulator-results">

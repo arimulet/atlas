@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { fetchYouthDecisionPlanning } from "@/api";
 import type { RealYouthAcademyPlanning } from "@/app/types";
@@ -17,6 +17,8 @@ export interface UseYouthDecisionEngineInput {
   clubId: string | null;
   currency: string | null;
   youthAcademy: RealYouthAcademyPlanning | null;
+  /** Change it to fetch the decisions again, for example after a Sokker sync. */
+  dataVersion?: number;
 }
 
 export interface YouthDecisionEngineState {
@@ -28,18 +30,22 @@ export interface YouthDecisionEngineState {
   isLoading: boolean;
   error: Error | null;
   status: "idle" | "loading" | "ready" | "error";
+  retry: () => void;
 }
 
 export function useYouthDecisionEngine({
   clubId,
   currency,
-  youthAcademy
+  youthAcademy,
+  dataVersion = 0
 }: UseYouthDecisionEngineInput): YouthDecisionEngineState {
   const [planning, setPlanning] = useState<YouthDecisionPlanning | null>(null);
   const [status, setStatus] = useState<YouthDecisionEngineState["status"]>(
     clubId ? "loading" : "idle"
   );
   const [error, setError] = useState<Error | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
     let isCurrent = true;
@@ -73,7 +79,7 @@ export function useYouthDecisionEngine({
     return () => {
       isCurrent = false;
     };
-  }, [clubId, youthAcademy?.snapshotId]);
+  }, [clubId, youthAcademy?.snapshotId, dataVersion, attempt]);
 
   const decisionCandidates = useMemo(
     () => createYouthDecisionViewModels(planning, currency),
@@ -90,6 +96,7 @@ export function useYouthDecisionEngine({
     recommendations: candidates.map((candidate) => candidate.recommendation),
     isLoading: status === "loading",
     error,
-    status
+    status,
+    retry
   };
 }

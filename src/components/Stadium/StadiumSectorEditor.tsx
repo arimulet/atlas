@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { StadiumStand, StandLocation, StandType } from "@/domain/stadium/types";
-import { STAND_LOCATION_INFO, STAND_TYPE_LABELS } from "@/domain/stadium/types";
+import {
+  MAX_STAND_CAPACITY,
+  STAND_LOCATION_INFO,
+  STAND_TYPE_LABELS,
+  clampStandCapacity
+} from "@/domain/stadium/types";
 import { X, Layers, Users } from "lucide-react";
 
 interface StadiumSectorEditorProps {
@@ -25,6 +30,17 @@ export function StadiumSectorEditor({
     setDraft({ ...stand });
   }, [stand]);
 
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Move focus into the dialog and give it back to the sector cell on close.
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -44,13 +60,13 @@ export function StadiumSectorEditor({
   const handleCapacityStep = (delta: number) => {
     setDraft((prev) => ({
       ...prev,
-      size: Math.max(0, Math.min(100000, prev.size + delta))
+      size: clampStandCapacity(prev.size + delta)
     }));
   };
 
   const handleCapacityInput = (valueStr: string) => {
     const parsed = parseInt(valueStr, 10);
-    const newSize = isNaN(parsed) ? 0 : Math.max(0, Math.min(100000, parsed));
+    const newSize = clampStandCapacity(parsed);
     setDraft((prev) => ({ ...prev, size: newSize }));
   };
 
@@ -75,18 +91,25 @@ export function StadiumSectorEditor({
 
   return (
     <div className="atlas-sector-editor-overlay" onClick={onClose}>
-      <div className="atlas-sector-editor" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="atlas-sector-editor"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="atlas-sector-editor-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Editor Header */}
         <div className="atlas-sector-editor__header">
           <div className="atlas-sector-editor__title">
             <span className="atlas-sector-editor__code">{info.code}</span>
             <div>
-              <h3>{info.label}</h3>
+              <h3 id="atlas-sector-editor-title">{info.label}</h3>
               <p>Customize capacity, stand type, and roof</p>
             </div>
           </div>
 
           <button
+            ref={closeButtonRef}
             type="button"
             className="atlas-sector-editor__close"
             onClick={onClose}
@@ -128,7 +151,7 @@ export function StadiumSectorEditor({
                 <input
                   type="number"
                   min={0}
-                  max={100000}
+                  max={MAX_STAND_CAPACITY}
                   step={100}
                   value={draft.size}
                   onChange={(e) => handleCapacityInput(e.target.value)}
@@ -159,7 +182,7 @@ export function StadiumSectorEditor({
             <input
               type="range"
               min={0}
-              max={50000}
+              max={MAX_STAND_CAPACITY}
               step={100}
               value={draft.size}
               onChange={(e) => handleCapacityInput(e.target.value)}

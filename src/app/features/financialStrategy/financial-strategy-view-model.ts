@@ -191,7 +191,10 @@ export function createAcquisitionSimulationViewModel(
       ...result.financial,
       amountFormatted: money(result.financial.amount, currency),
       weeklyWageFormatted: money(result.financial.weeklyWage, currency),
-      postInvestmentCashFormatted: money(result.financial.postInvestmentCash, currency),
+      postInvestmentCashFormatted:
+        result.financial.postInvestmentCash !== null && result.financial.postInvestmentCash < 0
+          ? signedMoney(result.financial.postInvestmentCash, currency)
+          : money(result.financial.postInvestmentCash, currency),
       currentWeeklyPayrollFormatted: money(result.financial.currentWeeklyPayroll, currency),
       projectedWeeklyPayrollFormatted: money(result.financial.projectedWeeklyPayroll, currency),
       postInvestmentPayrollCoverageWeeksFormatted: weeks(
@@ -245,9 +248,10 @@ function createCapacityViewModel(
   allocation: FinancialStrategyData["capitalAllocation"],
   currency: string | null
 ): CapitalCapacityViewModel {
+  const { knownPayrollWeeks, additionalSafetyBufferWeeks } = allocation.reserve.reserveBasis;
   return {
     reserve: money(allocation.reserve.minimumCashReserve, currency),
-    reserveWeeks: `${allocation.reserve.reserveBasis.knownPayrollWeeks} known payroll weeks`,
+    reserveWeeks: `${knownPayrollWeeks + additionalSafetyBufferWeeks} known payroll weeks`,
     spendableCash: money(allocation.spendableCash.availableCash, currency),
     conservative: money(allocation.investmentCapacity.conservative, currency),
     maximumRecommended: money(allocation.investmentCapacity.maximumRecommended, currency),
@@ -263,6 +267,7 @@ function createFundingViewModel(
   const allocationByNeed = new Map(
     allocation.allocation.map((item) => [item.strategicNeedId, item])
   );
+  const totalGap = allocation.fundingGaps.reduce((total, gap) => total + gap.gap, 0);
   return {
     needs: allocation.strategicNeeds.map((need) => {
       const item = allocationByNeed.get(need.id);
@@ -281,10 +286,7 @@ function createFundingViewModel(
         timing: item ? timingLabel(item) : horizonLabel(need.horizon)
       };
     }),
-    totalGap: money(
-      allocation.fundingGaps.reduce((total, gap) => total + gap.gap, 0),
-      currency
-    )
+    totalGap: money(totalGap > 0 ? totalGap : null, currency)
   };
 }
 
@@ -312,7 +314,9 @@ function createRecommendationViewModel(
     playerNames: names,
     profile,
     financialImpact: financialImpactLabels(recommendation, currency),
-    reasons: recommendation.reasons.map((reason) => financialReasonLabel(reason, playerNames)),
+    reasons: recommendation.reasons.map((reason) =>
+      financialReasonLabel(reason, playerNames, currency)
+    ),
     risks: recommendation.risks.map((risk) => financialRiskLabel(risk))
   };
 }
@@ -514,7 +518,8 @@ function recommendationDescription(
 
 function financialReasonLabel(
   reason: FinancialStrategyRecommendation["reasons"][number],
-  playerNames: ReadonlyMap<number, string>
+  playerNames: ReadonlyMap<number, string>,
+  currency: string | null
 ): string {
   switch (reason.type) {
     case "financial_position_strained":
@@ -533,6 +538,8 @@ function financialReasonLabel(
       return `High market value for ${playerNames.get(reason.playerId) ?? `Player ${reason.playerId}`}`;
     case "asset_has_low_strategic_importance":
       return "Low strategic importance";
+    case "core_asset":
+      return "Core player in the squad";
     case "no_ready_successor":
       return "No ready successor is available";
     case "strong_short_term_value_growth":
@@ -540,7 +547,7 @@ function financialReasonLabel(
     case "advanced_resource_conflict":
       return "Advanced training resource conflict";
     case "funding_gap":
-      return `Funding gap: ${money(reason.amount, null)}`;
+      return `Funding gap: ${money(reason.amount, currency)}`;
   }
 }
 

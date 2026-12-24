@@ -508,6 +508,7 @@ describe("financial strategy position", () => {
     const spendable = calculateSpendableCash(financialAssessment.position.cash, reserve);
 
     expect(reserve.reserveBasis.knownPayrollWeeks).toBe(10);
+    expect(reserve.reserveBasis.additionalSafetyBufferWeeks).toBeGreaterThanOrEqual(0);
     expect(reserve.reserveBasis.amountFromPayroll).toBe(3_000_000);
     expect(reserve.minimumCashReserve).toBe(3_000_000);
     expect(spendable.availableCash).toBe(7_000_000);
@@ -791,7 +792,11 @@ describe("financial strategy position", () => {
     );
 
     expect(plan.monetizationCandidates[0]?.strategicProtection).toBe("critical");
-    expect(plan.recommendations.some((item) => item.type === "protect_strategic_asset")).toBe(true);
+    const protection = plan.recommendations.find((item) => item.type === "protect_strategic_asset");
+    expect(protection?.reasons).toEqual([
+      { type: "core_asset", playerId: 1 },
+      { type: "no_ready_successor", playerId: 1 }
+    ]);
     expect(plan.recommendations.some((item) => item.type === "monetize_surplus_asset")).toBe(false);
   });
 

@@ -29,6 +29,8 @@ export interface PlayerAcquisitionSimulationInput {
   >;
   amount?: number | null;
   weeklyWage?: number | null;
+  /** Currency of weeklyWage; the application layer converts it to the club currency. */
+  weeklyWageCurrency?: string | null;
   age?: number | null;
   position?: "GK" | "DEF" | "MID" | "ATT" | string | null;
   skills?: Record<string, number>;
@@ -322,10 +324,11 @@ export function simulatePlayerAcquisition(
   const accumulatedWage4Weeks = resolvedWage * 4;
   const accumulatedWage8Weeks = resolvedWage * 8;
   const accumulatedWage16Weeks = resolvedWage * 16;
+  // The safety assessment floors cash at zero; keep the shortfall visible here.
+  const currentCash = context.financialAssessment.position.cash;
+  const postInvestmentCash = currentCash !== null ? currentCash - resolvedAmount : null;
   const postInvestmentCashAfter8Weeks =
-    financialSafety.postInvestmentCash !== null
-      ? financialSafety.postInvestmentCash - accumulatedWage8Weeks
-      : null;
+    postInvestmentCash !== null ? postInvestmentCash - accumulatedWage8Weeks : null;
 
   // 4. Encaje en Plantilla (Squad Fit)
   const profileDepth = targetProfile
@@ -596,7 +599,7 @@ export function simulatePlayerAcquisition(
       comparablePriceLow,
       comparablePriceHigh,
       isWageEstimated,
-      postInvestmentCash: financialSafety.postInvestmentCash,
+      postInvestmentCash,
       postInvestmentStatus: financialSafety.postInvestmentStatus,
       postInvestmentPayrollCoverageWeeks: financialSafety.postInvestmentPayrollCoverageWeeks,
       currentPayrollCoverageWeeks,

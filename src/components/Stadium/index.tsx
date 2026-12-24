@@ -75,38 +75,48 @@ export function Stadium({ initialData = DEFAULT_SOKKER_STADIUM }: StadiumProps) 
 
   const renderSectorCell = (loc: StandLocation) => {
     const stand = standByLocation.get(loc);
-    if (!stand) return null;
-
     const info = STAND_LOCATION_INFO[loc];
+
+    // Keep the slot so the other sectors stay in their 3x3 position.
+    if (!stand) {
+      return (
+        <div key={loc} className="atlas-stadium__sector-cell atlas-stadium__sector-cell--empty">
+          <span className="sector-name">{info.label}</span>
+          <span className="ticket-label">No data</span>
+        </div>
+      );
+    }
+
     const isSelected = selectedStand === loc;
 
     return (
-      <div
+      <button
+        type="button"
         key={loc}
         className={`atlas-stadium__sector-cell ${isSelected ? "atlas-stadium__sector-cell--selected" : ""}`}
         onClick={() => handleOpenEditor(loc)}
         title={`Click to edit ${info.label}`}
       >
-        <div className="atlas-stadium__sector-cell-header">
+        <span className="atlas-stadium__sector-cell-header">
           <span className="sector-code">{info.code}</span>
-          <div className="sector-badges">
+          <span className="sector-badges">
             <span className="badge-type">{STAND_TYPE_LABELS[stand.type]}</span>
             {stand.roof && <span className="badge-roof">Roof</span>}
-          </div>
-        </div>
+          </span>
+        </span>
 
-        <div className="atlas-stadium__sector-cell-body">
+        <span className="atlas-stadium__sector-cell-body">
           <span className="sector-name">{info.label}</span>
           <span className="sector-capacity">{stand.size.toLocaleString("en-US")}</span>
-        </div>
+        </span>
 
-        <div className="atlas-stadium__sector-cell-footer">
+        <span className="atlas-stadium__sector-cell-footer">
           <span className="ticket-label">Price: {stand.ticketPrice ? `${stand.ticketPrice.value} ${stand.ticketPrice.currency}` : "-"}</span>
           <span className="ticket-val" style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
             <Edit3 size={13} /> Edit
           </span>
-        </div>
-      </div>
+        </span>
+      </button>
     );
   };
 

@@ -159,6 +159,7 @@ export function calculateFinancialReserve(
         : null,
     reserveBasis: {
       knownPayrollWeeks: weeks,
+      additionalSafetyBufferWeeks: extraWeeks,
       amountFromPayroll,
       additionalSafetyBuffer
     },

@@ -54,6 +54,7 @@ export function FinancesClientView({
   const [status, setStatus] = useState<DashboardStatus>("idle");
   const [dashboard, setDashboard] = useState<ClubDashboard | null>(null);
   const [squadPlanning, setSquadPlanning] = useState<SquadPlanningBundle | null>(null);
+  const [strategyRefreshKey, setStrategyRefreshKey] = useState(0);
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
@@ -99,7 +100,8 @@ export function FinancesClientView({
   const financialStrategy = useFinancialStrategy({
     clubId,
     currency: dashboard?.club?.currency ?? activeClub?.currency ?? null,
-    squadPlanning
+    squadPlanning,
+    refreshKey: strategyRefreshKey
   });
 
   const handleSokkerImport = useCallback(
@@ -116,6 +118,7 @@ export function FinancesClientView({
       }
 
       if (body.importResult.clubId) {
+        setStrategyRefreshKey((key) => key + 1);
         const loaded = await loadFinancesData();
         if (!loaded) {
           throw new Error("Data updated, but unable to reload finances.");
