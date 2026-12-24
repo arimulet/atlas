@@ -261,8 +261,7 @@ function chooseDecision(
   const economics = scores.economicOpportunity;
   const resource = scores.resourceEfficiency;
   if (prospect === null || clubFit === null || development === null) return "unknown";
-  if (context.prospect.confidence === "low" || context.opportunity.opportunity === "unknown")
-    return "unknown";
+  if (isMissingEssentialEvidence(context, scores)) return "unknown";
   if (!hasSufficientTrainingSnapshots(context)) return "hold";
 
   const sportingTrain =
@@ -315,6 +314,19 @@ function chooseDecision(
   }
   if (evidence.strongCurrentValue && economics !== null && economics >= 0.5) return "sell";
   return "unknown";
+}
+
+function isMissingEssentialEvidence(
+  context: YouthDecisionContext,
+  scores: YouthDecisionScores
+): boolean {
+  return (
+    scores.prospectQuality === null ||
+    scores.clubFit === null ||
+    scores.developmentOpportunity === null ||
+    context.prospect.confidence === "low" ||
+    context.opportunity.opportunity === "unknown"
+  );
 }
 
 function hasSufficientTrainingSnapshots(context: YouthDecisionContext): boolean {
@@ -425,9 +437,21 @@ function buildReasons(
   if (recommendedProfile && recommendedProfile !== context.prospect.suggestedProfile) {
     reasons.push({ type: "better_alternative_profile", profile: recommendedProfile });
   }
-  if (decision === "unknown") reasons.push({ type: "insufficient_evidence" });
+  if (decision === "unknown") {
+    reasons.push({
+      type: isMissingEssentialEvidence(context, scores)
+        ? "insufficient_evidence"
+        : "no_clear_signal"
+    });
+  }
   if (decision === "hold") reasons.push({ type: "insufficient_training_snapshots" });
-  return uniqueReasons(reasons);
+  return uniqueReasons(reasons).sort(
+    (left, right) => Number(explainsUnknown(right)) - Number(explainsUnknown(left))
+  );
+}
+
+function explainsUnknown(reason: YouthDecisionReason): boolean {
+  return reason.type === "insufficient_evidence" || reason.type === "no_clear_signal";
 }
 
 function buildRisks(
@@ -592,6 +616,7 @@ function isNegativeReason(reason: YouthDecisionReason): boolean {
     "low_development_upside",
     "low_economic_value",
     "insufficient_evidence",
+    "no_clear_signal",
     "insufficient_training_snapshots"
   ].includes(reason.type);
 }

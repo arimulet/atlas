@@ -24,12 +24,14 @@ export function ClubFitBadge({ label }: { label: string }) {
 
 interface YouthDecisionSectionsProps {
   models: YouthDecisionViewModel[];
+  onRetry: () => void;
   onSelectPlayer: (playerId: string) => void;
   status: "idle" | "loading" | "ready" | "error";
 }
 
 export function YouthDecisionSections({
   models,
+  onRetry,
   onSelectPlayer,
   status
 }: YouthDecisionSectionsProps) {
@@ -63,9 +65,14 @@ export function YouthDecisionSections({
           <DecisionMessage>Loading decision intelligence...</DecisionMessage>
         ) : null}
         {status === "error" ? (
-          <DecisionMessage tone="error">
-            Decision Intelligence is temporarily unavailable. Youth School remains available.
-          </DecisionMessage>
+          <div className="atlas-youth-decision-error" role="alert">
+            <DecisionMessage tone="error">
+              Player decisions could not be loaded.
+            </DecisionMessage>
+            <button type="button" onClick={onRetry}>
+              Try again
+            </button>
+          </div>
         ) : null}
         {status === "idle" ? (
           <DecisionMessage>Import a club snapshot to evaluate promoted youth.</DecisionMessage>
