@@ -23,6 +23,7 @@ import {
   MongoClubRepository,
   MongoCountryRepository
 } from "@atlas/database";
+import { convertWageCurrency } from "./wage-currency.js";
 import { getClubFinancialAssessment } from "./index.js";
 import { getSquadAssessment, type SquadPlanningBundleData } from "../squadPlanning/index.js";
 import { getTrainingPageData } from "../training/index.js";
@@ -65,7 +66,8 @@ export async function simulatePlayerAcquisitionApplication(
   const currencyRate = clubCountry?.currencyRate ?? 1;
   const currencyName = clubCountry?.currencyName ?? club?.currency ?? "u$s";
 
-  let enrichedInput: PlayerAcquisitionSimulationInput = { ...input };
+  const weeklyWage = await resolveWageInClubCurrency(input, club?.currency ?? currencyName);
+  let enrichedInput: PlayerAcquisitionSimulationInput = { ...input, weeklyWage };
 
   // If playerId is provided and skills/age are missing, lookup from database
   if (input.playerId && (!input.skills || Object.keys(input.skills).length === 0)) {
@@ -92,7 +94,7 @@ export async function simulatePlayerAcquisitionApplication(
     }
     const resolvedAge = playerDoc?.age ?? currentTransferDoc?.player.age ?? histTransferDoc?.age ?? input.age ?? null;
     const resolvedName = playerDoc?.name ?? currentTransferDoc?.player.name ?? histTransferDoc?.name ?? input.name ?? null;
-    const resolvedWage = playerDoc?.wage ?? input.weeklyWage ?? null;
+    const resolvedWage = playerDoc?.wage ?? weeklyWage;
     let resolvedPosition = playerDoc?.position ?? input.position ?? null;
 
     if (!resolvedPosition && Object.keys(resolvedSkills).length > 0) {
@@ -125,6 +127,17 @@ export async function simulatePlayerAcquisitionApplication(
     },
     enrichedInput
   );
+}
+
+async function resolveWageInClubCurrency(
+  input: PlayerAcquisitionSimulationInput,
+  clubCurrency: string
+): Promise<number | null> {
+  const wage = input.weeklyWage ?? null;
+  const wageCurrency = input.weeklyWageCurrency;
+  if (wage === null || !wageCurrency || wageCurrency === clubCurrency) return wage;
+  const countries = await countryRepository.getAll().catch(() => []);
+  return convertWageCurrency(wage, wageCurrency, clubCurrency, countries);
 }
 
 function mapPersistedToTransferRecord(

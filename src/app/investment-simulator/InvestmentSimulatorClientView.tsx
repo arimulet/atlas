@@ -51,6 +51,7 @@ export function InvestmentSimulatorClientView({
   const [isSokkerImportOpen, setIsSokkerImportOpen] = useState(false);
   const [status, setStatus] = useState<DashboardStatus>("idle");
   const [squadPlanning, setSquadPlanning] = useState<SquadPlanningBundle | null>(null);
+  const [strategyRefreshKey, setStrategyRefreshKey] = useState(0);
 
   const isAuthenticated = Boolean(user || initialServerUser);
 
@@ -91,7 +92,8 @@ export function InvestmentSimulatorClientView({
   const financialStrategy = useFinancialStrategy({
     clubId,
     currency,
-    squadPlanning
+    squadPlanning,
+    refreshKey: strategyRefreshKey
   });
 
   const handleSokkerImport = useCallback(
@@ -108,6 +110,7 @@ export function InvestmentSimulatorClientView({
       }
 
       if (body.importResult.clubId) {
+        setStrategyRefreshKey((key) => key + 1);
         await Promise.all([loadSimulatorData(), refreshClub()]);
         setIsSokkerImportOpen(false);
       }
@@ -161,7 +164,7 @@ export function InvestmentSimulatorClientView({
         ) : null}
         {financialStrategy.status === "error" ? (
           <p className="atlas-finances-panel__message is-error">
-            Financial Strategy is temporarily unavailable. Simulation will use default benchmarks.
+            Financial Strategy is temporarily unavailable. Simulations may fail until it recovers.
           </p>
         ) : null}
         <InvestmentSimulator financialStrategy={financialStrategy} currency={currency} />
