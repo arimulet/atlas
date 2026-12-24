@@ -26,6 +26,29 @@ describe("calculateLatestCompletedYouthSkillChanges", () => {
     expect(calculateLatestCompletedYouthSkillChanges([previous, latest])).toEqual(new Map([[101, 1]]));
   });
 
+  it("compares consecutive academy updates when both syncs share a season week", () => {
+    const older = createDatedSnapshot({ gameWeek: 1221, week: 12, date: "2026-12-11", skill: 8, weeksRemaining: 3 });
+    const previous = createDatedSnapshot({ gameWeek: 1222, week: 1, date: "2026-12-19", skill: 8, weeksRemaining: 2 });
+    const latest = createDatedSnapshot({ gameWeek: 1223, week: 1, date: "2026-12-24", skill: 9, weeksRemaining: 1 });
+
+    expect(calculateLatestCompletedYouthSkillChanges([older, previous, latest])).toEqual(new Map([[101, 1]]));
+  });
+
+  it("skips syncs made before the academy update and compares with the previous one", () => {
+    const previous = createDatedSnapshot({ gameWeek: 1216, week: 8, date: "2026-11-09", skill: 7, weeksRemaining: 6 });
+    const beforeUpdate = createDatedSnapshot({ gameWeek: 1217, week: 9, date: "2026-11-14", skill: 8, weeksRemaining: 5 });
+    const latest = createDatedSnapshot({ gameWeek: 1218, week: 9, date: "2026-11-15", skill: 8, weeksRemaining: 5 });
+
+    expect(calculateLatestCompletedYouthSkillChanges([previous, beforeUpdate, latest])).toEqual(new Map([[101, 1]]));
+  });
+
+  it("does not report a weekly change when an academy update was not synced", () => {
+    const previous = createDatedSnapshot({ gameWeek: 1219, week: 11, date: "2026-12-04", skill: 7, weeksRemaining: 6 });
+    const latest = createDatedSnapshot({ gameWeek: 1221, week: 12, date: "2026-12-11", skill: 8, weeksRemaining: 4 });
+
+    expect(calculateLatestCompletedYouthSkillChanges([previous, latest])).toEqual(new Map());
+  });
+
   it("does not report a weekly change if a season week is missing or too old", () => {
     const latest = { ...createSnapshot(20, 8), week: 9, snapshotDate: new Date("2026-11-15") };
     const missingWeek = { ...createSnapshot(19, 7), week: 7, snapshotDate: new Date("2026-11-02") };
@@ -144,6 +167,24 @@ describe("calculateProjectedPromotionWeek", () => {
     expect(calculateProjectedPromotionWeek(1, -1)).toBeNull();
   });
 });
+function createDatedSnapshot(input: {
+  gameWeek: number;
+  week: number;
+  date: string;
+  skill: number;
+  weeksRemaining: number;
+}): PersistedSnapshot {
+  const snapshot = createSnapshot(1, input.skill);
+  return {
+    ...snapshot,
+    gameWeek: input.gameWeek,
+    week: input.week,
+    snapshotDate: new Date(input.date),
+    importedAt: new Date(input.date),
+    juniors: snapshot.juniors.map((junior) => ({ ...junior, weeksRemaining: input.weeksRemaining }))
+  };
+}
+
 function createSnapshot(gameWeek: number, skill: number): PersistedSnapshot {
   return {
     id: `snapshot-${gameWeek}-${skill}`,
