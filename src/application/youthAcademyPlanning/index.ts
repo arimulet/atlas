@@ -397,12 +397,25 @@ export function calculateLatestCompletedYouthSkillChanges(
     return dateDifference || b.importedAt.getTime() - a.importedAt.getTime();
   });
   const latest = datedSnapshots[0];
+  const maxIntervalMs = 14 * 24 * 60 * 60 * 1000;
+
+  // Weeks remaining drop by one per academy update, so they identify consecutive updates even
+  // when several syncs share a season week or a season week is skipped.
+  const previousUpdate = latest
+    ? datedSnapshots.slice(1).find((snapshot) => countYouthUpdatesBetween(latest, snapshot) > 0)
+    : undefined;
+  if (latest && previousUpdate) {
+    const isPreviousUpdate =
+      countYouthUpdatesBetween(latest, previousUpdate) === 1 &&
+      latest.snapshotDate.getTime() - previousUpdate.snapshotDate.getTime() <= maxIntervalMs;
+    return isPreviousUpdate ? compareYouthSnapshotSkills(latest, previousUpdate) : new Map();
+  }
+
   if (latest && isValidYouthSeasonWeek(latest.week)) {
     const previousWeek = latest.week === 1 ? WEEKS_PER_SOKKER_SEASON : latest.week - 1;
     const previous = datedSnapshots.find((snapshot) =>
       isValidYouthSeasonWeek(snapshot.week) && snapshot.week !== latest.week
     );
-    const maxIntervalMs = 14 * 24 * 60 * 60 * 1000;
     if (!previous || previous.week !== previousWeek ||
         latest.snapshotDate.getTime() - previous.snapshotDate.getTime() > maxIntervalMs) {
       return new Map();
@@ -444,6 +457,21 @@ export function calculateLatestCompletedYouthSkillChanges(
 
 function isValidYouthSeasonWeek(week: number | null): week is number {
   return week !== null && Number.isInteger(week) && week >= 1 && week <= WEEKS_PER_SOKKER_SEASON;
+}
+
+function countYouthUpdatesBetween(latest: PersistedSnapshot, previous: PersistedSnapshot): number {
+  const previousWeeksByJuniorId = new Map(
+    previous.juniors.map((junior) => [junior.playerId, junior.weeksRemaining] as const)
+  );
+
+  for (const junior of latest.juniors) {
+    const previousWeeks = previousWeeksByJuniorId.get(junior.playerId);
+    if (junior.weeksRemaining !== null && previousWeeks !== null && previousWeeks !== undefined) {
+      return previousWeeks - junior.weeksRemaining;
+    }
+  }
+
+  return 0;
 }
 
 function compareYouthSnapshotSkills(
