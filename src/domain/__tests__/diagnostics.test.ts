@@ -90,6 +90,24 @@ describe("generateBasicDiagnostic", () => {
     expect(finding?.evidence.map((trace) => trace.kind)).toContain("observed");
   });
 
+  it("reports the calibrated market value that triggers the asset risk", () => {
+    const diagnostic = generateBasicDiagnostic(
+      buildSnapshot({
+        players: [player({ age: 31, valueAmount: 500_000, calibratedValueAmount: 1_500_000 })]
+      })
+    );
+
+    const finding = diagnostic.findings.find((item) => item.category === "asset-risk");
+
+    expect(finding?.parameters?.value).toBe(1_500_000);
+    expect(finding?.evidence).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: "player.market-value", value: 1_500_000 }),
+        expect.objectContaining({ code: "player.estimated-value", value: 500_000 })
+      ])
+    );
+  });
+
   it("identifies training potential", () => {
     const diagnostic = generateBasicDiagnostic(
       buildSnapshot({

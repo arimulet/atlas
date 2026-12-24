@@ -21,6 +21,7 @@ const areaOrder: DiagnosticArea[] = ["Training", "Squad", "Youth", "Player"];
 export function Diagnostics({
   dashboardStatus,
   development,
+  onRetry,
   onSelectPlayer,
   training,
   trainingDiagnostic,
@@ -66,6 +67,13 @@ export function Diagnostics({
   const hasSources = [dashboardStatus, trainingStatus, youthStatus, youthPipelineStatus].some(
     (status) => status !== "idle"
   );
+  const failedSources = [
+    { label: "squad", status: trainingStatus },
+    { label: "player development", status: dashboardStatus },
+    { label: "young seniors", status: youthPipelineStatus },
+    { label: "youth academy", status: youthStatus }
+  ].filter(({ status }) => status === "error");
+  const hasFailedSources = !isLoading && failedSources.length > 0;
 
   return (
     <div className="atlas-diagnostics">
@@ -129,7 +137,18 @@ export function Diagnostics({
         {!isLoading && !hasSources ? (
           <DiagnosticsMessage>Import a club snapshot to inspect diagnostics.</DiagnosticsMessage>
         ) : null}
-        {!isLoading && hasSources && viewModel.summary.total === 0 ? (
+        {hasFailedSources ? (
+          <div className="atlas-diagnostics-error" role="alert">
+            <span>
+              Some diagnostics could not be loaded:{" "}
+              {failedSources.map(({ label }) => label).join(", ")}.
+            </span>
+            <button className="atlas-diagnostics-filter-button" type="button" onClick={onRetry}>
+              Try again
+            </button>
+          </div>
+        ) : null}
+        {!isLoading && !hasFailedSources && hasSources && viewModel.summary.total === 0 ? (
           <DiagnosticsMessage tone="clear">
             <Check size={14} className="inline-block align-middle" /> No issues requiring attention
           </DiagnosticsMessage>

@@ -33,6 +33,14 @@ interface DiagnosticsClientViewProps {
   initialClub: ActiveClubInfo | null;
 }
 
+function settledValue<T>(result: PromiseSettledResult<T>): T | null {
+  return result.status === "fulfilled" ? result.value : null;
+}
+
+function settledStatus(...results: PromiseSettledResult<unknown>[]): DashboardStatus {
+  return results.every((result) => result.status === "fulfilled") ? "ready" : "error";
+}
+
 export function DiagnosticsClientView({
   initialServerUser,
   initialClub
@@ -70,37 +78,24 @@ export function DiagnosticsClientView({
     setYouthPipelineStatus("loading");
     setTrainingStatus("loading");
 
-    try {
-      const [youth, pipeline, train, diag, dev] = await Promise.all([
-        fetchRealYouthAcademyPlanning(),
-        fetchYouthPipelinePlanning(),
-        fetchTrainingPageData(),
-        fetchClubDiagnostic(),
-        fetchPlayerDevelopment()
-      ]);
+    // Sources load independently so one failure does not hide the diagnostics of the others.
+    const [youth, pipeline, train, diag, dev] = await Promise.allSettled([
+      fetchRealYouthAcademyPlanning(),
+      fetchYouthPipelinePlanning(),
+      fetchTrainingPageData(),
+      fetchClubDiagnostic(),
+      fetchPlayerDevelopment()
+    ]);
 
-      setDashboardStatus("ready");
-      setYouthAcademy(youth);
-      setYouthStatus("ready");
-      setYouthPipeline(pipeline);
-      setYouthPipelineStatus("ready");
-      setTraining(train);
-      setTrainingDiagnostic(diag);
-      setPlayerDevelopment(dev);
-      setTrainingStatus("ready");
-      return true;
-    } catch {
-      setDashboardStatus("error");
-      setYouthAcademy(null);
-      setYouthStatus("error");
-      setYouthPipeline(null);
-      setYouthPipelineStatus("error");
-      setTraining(null);
-      setTrainingDiagnostic(null);
-      setPlayerDevelopment(null);
-      setTrainingStatus("error");
-      return false;
-    }
+    setYouthAcademy(settledValue(youth));
+    setYouthStatus(settledStatus(youth));
+    setYouthPipeline(settledValue(pipeline));
+    setYouthPipelineStatus(settledStatus(pipeline));
+    setTraining(settledValue(train));
+    setTrainingDiagnostic(settledValue(diag));
+    setTrainingStatus(settledStatus(train, diag));
+    setPlayerDevelopment(settledValue(dev));
+    setDashboardStatus(settledStatus(dev));
   }, []);
 
   useEffect(() => {
@@ -198,6 +193,7 @@ export function DiagnosticsClientView({
       <Diagnostics
         dashboardStatus={dashboardStatus}
         development={playerDevelopment}
+        onRetry={() => void loadDiagnosticsData()}
         onSelectPlayer={handleSelectPlayer}
         training={training}
         trainingDiagnostic={trainingDiagnostic}
