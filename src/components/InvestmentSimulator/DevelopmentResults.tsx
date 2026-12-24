@@ -97,7 +97,10 @@ export function DevelopmentResults({
                 [
                   "Post-deal cash",
                   result.financial.postInvestmentCashFormatted,
-                  "Remaining treasury"
+                  result.financial.postInvestmentCash !== null &&
+                  result.financial.postInvestmentCash < 0
+                    ? "Shortfall: the fee exceeds current cash"
+                    : "Remaining treasury"
                 ],
                 ["Investment safety", result.financial.safetyFormatted, "Risk classification"]
               ]}

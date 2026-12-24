@@ -59,6 +59,31 @@ describe("financial strategy presentation model", () => {
     });
   });
 
+  it("includes the safety buffer in the reserve weeks", () => {
+    const data = createFinancialStrategyData();
+    data.capitalAllocation.reserve.reserveBasis.additionalSafetyBufferWeeks = 4;
+
+    expect(createFinancialStrategyViewModel(data, "USD", null).capacity.reserveWeeks).toBe(
+      "14 known payroll weeks"
+    );
+  });
+
+  it("hides an empty funding gap and labels reasons in the club currency", () => {
+    const data = createFinancialStrategyData();
+    data.capitalAllocation.fundingGaps = [];
+    data.strategyPlan.recommendations[0]!.reasons = [
+      { type: "funding_gap", amount: 5_000 },
+      { type: "core_asset", playerId: 7 }
+    ];
+    const viewModel = createFinancialStrategyViewModel(data, "USD", null);
+
+    expect(viewModel.funding.totalGap).toBe("\u2014");
+    expect(viewModel.recommendations[0]?.reasons).toEqual([
+      "Funding gap: USD 5,000",
+      "Core player in the squad"
+    ]);
+  });
+
   it("presents investment simulation as derived and does not imply persistence", () => {
     const assessment: InvestmentSafetyAssessment = {
       amount: 2_000_000,
@@ -172,6 +197,7 @@ function createFinancialStrategyData(): FinancialStrategyData {
       minimumCashReserve: 5_400_000,
       reserveBasis: {
         knownPayrollWeeks: 10,
+        additionalSafetyBufferWeeks: 0,
         amountFromPayroll: 5_600_000,
         additionalSafetyBuffer: 0
       },

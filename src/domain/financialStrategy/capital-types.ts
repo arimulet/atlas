@@ -22,6 +22,7 @@ export interface FinancialReserve {
   minimumCashReserve: number | null;
   reserveBasis: {
     knownPayrollWeeks: number;
+    additionalSafetyBufferWeeks: number;
     amountFromPayroll: number | null;
     additionalSafetyBuffer: number | null;
   };
