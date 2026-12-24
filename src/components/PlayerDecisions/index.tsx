@@ -4,11 +4,22 @@ import { useYouthDecisionEngine } from "../Youth/useYouthDecisionEngine";
 interface PlayerDecisionsProps {
   clubId: string | null;
   currency: string | null;
+  dataVersion: number;
   onSelectPlayer: (playerId: string) => void;
 }
 
-export function PlayerDecisions({ clubId, currency, onSelectPlayer }: PlayerDecisionsProps) {
-  const decisionEngine = useYouthDecisionEngine({ clubId, currency, youthAcademy: null });
+export function PlayerDecisions({
+  clubId,
+  currency,
+  dataVersion,
+  onSelectPlayer
+}: PlayerDecisionsProps) {
+  const decisionEngine = useYouthDecisionEngine({
+    clubId,
+    currency,
+    dataVersion,
+    youthAcademy: null
+  });
 
   return (
     <div className="atlas-player-decisions">
@@ -17,6 +28,7 @@ export function PlayerDecisions({ clubId, currency, onSelectPlayer }: PlayerDeci
       </header>
       <YouthDecisionSections
         models={decisionEngine.decisionCandidates}
+        onRetry={decisionEngine.retry}
         onSelectPlayer={onSelectPlayer}
         status={decisionEngine.status}
       />

@@ -273,6 +273,11 @@ export function mapYouthDecisionReason(reason: YouthDecisionReason): YouthDecisi
         title: "Evaluation incomplete",
         description: "ATLAS cannot evaluate this player because essential information is missing."
       };
+    case "no_clear_signal":
+      return {
+        title: "No clear recommendation",
+        description: "The evaluation is complete, but no signal is strong enough to pick an action."
+      };
     case "insufficient_training_snapshots":
       return {
         title: "More training snapshots required",
