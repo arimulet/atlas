@@ -251,7 +251,8 @@
 }
 
 .atlas-action-queue__cta,
-.atlas-action-queue__toggle {
+.atlas-action-queue__toggle,
+.atlas-dashboard-panel__toggle {
   background: transparent;
   border: 1px solid var(--atlas-border);
   border-radius: 5px;
@@ -268,12 +269,14 @@
   margin-top: 10px;
 }
 
-.atlas-action-queue__toggle {
+.atlas-action-queue__toggle,
+.atlas-dashboard-panel__toggle {
   margin-top: 12px;
 }
 
 .atlas-action-queue__cta:hover,
-.atlas-action-queue__toggle:hover {
+.atlas-action-queue__toggle:hover,
+.atlas-dashboard-panel__toggle:hover {
   background: var(--atlas-surface-hover);
 }
 
