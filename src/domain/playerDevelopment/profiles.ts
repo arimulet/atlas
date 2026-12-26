@@ -28,8 +28,8 @@ export const DEVELOPMENT_PROFILES: Readonly<
     relevantSkills: [
       { skill: "defender", priority: "primary", defaultTargetLevel: 17 },
       { skill: "pace", priority: "primary", defaultTargetLevel: 17 },
-      { skill: "technique", priority: "secondary", defaultTargetLevel: 14 },
-      { skill: "passing", priority: "supporting", defaultTargetLevel: 13 }
+      { skill: "technique", priority: "secondary", defaultTargetLevel: 12 },
+      { skill: "passing", priority: "supporting", defaultTargetLevel: 12 }
     ]
   },
   midfielder: {

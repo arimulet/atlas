@@ -6,7 +6,11 @@ import {
 import { calculateAgeTrainingCostFactor } from "../training/index.js";
 import { RESIDUAL_TRAINING_FACTOR } from "../playerDevelopment/residual-training.js";
 import { optimizeBlockSessions, type SeasonSessionCounts } from "./block-optimizer.js";
-import { ADVANCED_TRAINING_CUTOFF_AGE, CORE_SKILLS } from "./core-standards.js";
+import {
+  ADVANCED_TRAINING_CUTOFF_AGE,
+  CORE_SECONDARY_SKILLS,
+  CORE_SKILLS
+} from "./core-standards.js";
 import { calculateCoreNeeds, neutralSessionPoints } from "./training-needs.js";
 import type {
   BlockSchedules,
@@ -41,6 +45,7 @@ export function proposeBlockSchedules(input: {
       seasonSessions: windows.map((gameWeeks) => gameWeeks.length),
       members: advanced.map((member) => ({
         needs: calculateCoreNeeds(member),
+        secondarySkills: CORE_SECONDARY_SKILLS[member.role],
         seasonRates: windows.map((gameWeeks, index) =>
           gameWeeks[0] !== undefined && member.blockAt(gameWeeks[0]) === input.block
             ? seasonRate(member, index)

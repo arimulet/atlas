@@ -48,8 +48,12 @@ export type BlockSchedules = Partial<Record<TrainingBlock, readonly CoreSkill[]>
 
 export interface BlockOutcome {
   playerId: number;
+  isPrimaryByCutoff: boolean;
   isCoreByCutoff: boolean;
+  /** Null when the primary skills are not reached before the formation limit. */
+  weeksToPrimary: number | null;
   /** Null when Core is not reached before the formation limit. */
   weeksToCore: number | null;
+  missingPrimaryLevelsAtCutoff: number;
   missingLevelsAtCutoff: number;
 }
