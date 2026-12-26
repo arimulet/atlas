@@ -4,9 +4,13 @@ import {
   WEEKS_PER_SOKKER_SEASON
 } from "../sokker/calendar.js";
 import type { SharedTrainingSession } from "../playerDevelopment/training-path-types.js";
-import { ADVANCED_TRAINING_CUTOFF_AGE, CORE_ROLES_BY_BLOCK } from "./core-standards.js";
+import {
+  ADVANCED_TRAINING_CUTOFF_AGE,
+  CORE_ROLES_BY_BLOCK,
+  CORE_SECONDARY_SKILLS
+} from "./core-standards.js";
 import { proposeBlockSchedules } from "./plan-block.js";
-import { simulateBlocks } from "./simulate-blocks.js";
+import { simulateBlocks, type FollowUpGoal } from "./simulate-blocks.js";
 import { readStartingProgress, readTrainingIntensity } from "./training-needs.js";
 import type {
   BlockOutcome,
@@ -121,6 +125,12 @@ function planBlock(
   if (players.length === 0) return { schedule: [], outcomes: [] };
   const { lastTrainedGameWeek } = input;
   const roleOptions = CORE_ROLES_BY_BLOCK[block];
+  // Both goals are the same for a block without secondary skills.
+  const followUpGoals: FollowUpGoal[] = roleOptions.some(
+    (role) => CORE_SECONDARY_SKILLS[role].length > 0
+  )
+    ? ["core", "primary"]
+    : ["core"];
 
   const planRoles = (roles: readonly CoreRole[]): PlannedBlock => {
     const members = players.map((player, index) =>
@@ -132,14 +142,17 @@ function planBlock(
       lastTrainedGameWeek,
       otherSchedules: plan.schedules
     })
-      .map((schedule): PlannedBlock => {
-        const result = simulateBlocks({
-          players: members,
-          schedules: { ...plan.schedules, [block]: schedule },
-          lastTrainedGameWeek
-        });
-        return { schedule: result.schedules[block] ?? [], outcomes: result.outcomes };
-      })
+      .flatMap((schedule) =>
+        followUpGoals.map((followUpGoal): PlannedBlock => {
+          const result = simulateBlocks({
+            players: members,
+            schedules: { ...plan.schedules, [block]: schedule },
+            lastTrainedGameWeek,
+            followUpGoal
+          });
+          return { schedule: result.schedules[block] ?? [], outcomes: result.outcomes };
+        })
+      )
       .reduce(selectBetterPlan);
   };
 
@@ -193,15 +206,26 @@ function selectBetterPlan(left: PlannedBlock, right: PlannedBlock): PlannedBlock
   return compareOutcomes(right.outcomes, left.outcomes) < 0 ? right : left;
 }
 
-/** More players in time, then more who ever arrive, then smaller gaps, then earlier arrivals. */
+/**
+ * More players in time, then more who ever arrive, then smaller gaps, then earlier arrivals. The
+ * primary skills decide each step first, so secondary skills never cost a primary arrival.
+ */
 function compareOutcomes(left: readonly BlockOutcome[], right: readonly BlockOutcome[]): number {
   return (
+    count(right, (outcome) => outcome.isPrimaryByCutoff) -
+      count(left, (outcome) => outcome.isPrimaryByCutoff) ||
     count(right, (outcome) => outcome.isCoreByCutoff) -
       count(left, (outcome) => outcome.isCoreByCutoff) ||
+    count(right, (outcome) => outcome.weeksToPrimary !== null) -
+      count(left, (outcome) => outcome.weeksToPrimary !== null) ||
     count(right, (outcome) => outcome.weeksToCore !== null) -
       count(left, (outcome) => outcome.weeksToCore !== null) ||
+    total(left, (outcome) => outcome.missingPrimaryLevelsAtCutoff) -
+      total(right, (outcome) => outcome.missingPrimaryLevelsAtCutoff) ||
     total(left, (outcome) => outcome.missingLevelsAtCutoff) -
       total(right, (outcome) => outcome.missingLevelsAtCutoff) ||
+    total(left, (outcome) => outcome.weeksToPrimary ?? 0) -
+      total(right, (outcome) => outcome.weeksToPrimary ?? 0) ||
     total(left, (outcome) => outcome.weeksToCore ?? 0) -
       total(right, (outcome) => outcome.weeksToCore ?? 0)
   );

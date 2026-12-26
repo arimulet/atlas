@@ -40,6 +40,7 @@ function withLevels(
     defender: number;
     pace: number;
     technique: number;
+    passing?: number;
     stamina?: number;
     playmaker?: number;
   },
@@ -51,17 +52,25 @@ function withLevels(
 describe("squad planning domain", () => {
   it("classifies a strong current player as core", () => {
     const assessment = assessSquadRole(
-      withLevels({ defender: 17, pace: 17, technique: 12 }, { age: 24 })
+      withLevels({ defender: 17, pace: 17, technique: 11, passing: 11 }, { age: 24 })
     );
 
     expect(assessment.role).toBe("core");
     expect(assessment.reasons).toContainEqual({ type: "high_current_contribution" });
   });
 
+  it.each([
+    { defender: 17, pace: 17, technique: 10, passing: 11 },
+    { defender: 17, pace: 17, technique: 11, passing: 10 },
+    { defender: 17, pace: 16, technique: 14, passing: 14 }
+  ])("does not classify a defender with $defender/$pace/$technique/$passing as core", (levels) => {
+    expect(assessSquadRole(withLevels(levels, { age: 24 })).role).not.toBe("core");
+  });
+
   it("keeps an elite 28-year-old defender as core", () => {
     const assessment = assessSquadRole(
       withLevels(
-        { defender: 17, pace: 17, technique: 12, playmaker: 11 },
+        { defender: 17, pace: 17, technique: 12, passing: 12, playmaker: 11 },
         { age: 28, developmentTarget: null }
       )
     );
@@ -214,7 +223,7 @@ describe("squad planning domain", () => {
 
   it("calculates deterministic relative percentiles and summary", () => {
     const contexts = [
-      withLevels({ defender: 17, pace: 17, technique: 12 }, { playerId: 2 }),
+      withLevels({ defender: 17, pace: 17, technique: 12, passing: 11 }, { playerId: 2 }),
       withLevels({ defender: 10, pace: 9, technique: 8 }, { playerId: 1 }),
       withLevels({ defender: 5, pace: 5, technique: 5 }, { playerId: 3 })
     ];

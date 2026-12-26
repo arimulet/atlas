@@ -13,6 +13,7 @@ import {
   type PlayerDevelopmentGap,
   type PlayerDevelopmentTarget
 } from "../playerDevelopment/index.js";
+import { CORE_SECONDARY_SKILLS, CORE_SKILL_THRESHOLDS } from "../sharedTraining/core-standards.js";
 import { SQUAD_PLANNING_CONFIG } from "./constants.js";
 import { analyzeSquadDepth } from "./depth.js";
 import { generateSquadPlanningRecommendations } from "./recommendations.js";
@@ -626,8 +627,17 @@ export function meetsCoreSkillStandard(
   profile: DevelopmentProfile,
   config: SquadPlanningConfig = SQUAD_PLANNING_CONFIG
 ): boolean {
-  return hasPrimarySkillsAtLeast(
-    context, profile, config.corePrimarySkillMinimum, config.coreStaminaMinimum
+  return (
+    hasPrimarySkillsAtLeast(
+      context,
+      profile,
+      config.corePrimarySkillMinimum,
+      config.coreStaminaMinimum
+    ) &&
+    (profile !== "defender" ||
+      CORE_SECONDARY_SKILLS.defender.every(
+        (skill) => readSkill(context, skill) >= (CORE_SKILL_THRESHOLDS.defender[skill] ?? 0)
+      ))
   );
 }
 

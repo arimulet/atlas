@@ -8,25 +8,34 @@ import type { DevelopmentSkill } from "../playerDevelopment/types.js";
 import { calculateRequiredTrainingPoints } from "../training/index.js";
 import {
   ADVANCED_TRAINING_CUTOFF_AGE,
+  CORE_SECONDARY_SKILLS,
+  CORE_SKILL_THRESHOLDS,
   CORE_SKILLS,
   countMissingCoreLevels,
-  FORMATION_COMPLETION_AGE_LIMIT
+  FORMATION_COMPLETION_AGE_LIMIT,
+  PREFERRED_SKILL_LEVELS
 } from "./core-standards.js";
 import { calculateCoreNeeds, neutralSessionPoints } from "./training-needs.js";
 import type {
   BlockOutcome,
   BlockSchedules,
+  CoreRole,
   CoreSkill,
   CoreSkillLevels,
   SimulatedPlayer,
   TrainingBlock
 } from "./shared-training.types.js";
 
+/** Whether later sessions finish complete players first or every primary skill first. */
+export type FollowUpGoal = "core" | "primary";
+
 interface PlayerState {
   player: SimulatedPlayer;
   skills: Partial<Record<DevelopmentSkill, number>>;
   progress: Partial<Record<DevelopmentSkill, number>>;
+  weeksToPrimary: number | null;
   weeksToCore: number | null;
+  missingPrimaryLevelsAtCutoff: number | null;
   missingLevelsAtCutoff: number | null;
 }
 
@@ -38,6 +47,7 @@ export function simulateBlocks(input: {
   players: readonly SimulatedPlayer[];
   schedules: BlockSchedules;
   lastTrainedGameWeek: number;
+  followUpGoal?: FollowUpGoal;
 }): { outcomes: BlockOutcome[]; schedules: BlockSchedules } {
   const states = input.players.map(createState);
   const baseSeason = getSokkerSeason(input.lastTrainedGameWeek);
@@ -55,12 +65,25 @@ export function simulateBlocks(input: {
 
     for (const [block, members] of groupByBlock(active, gameWeek)) {
       const planned = input.schedules[block]?.[index];
-      const skill = planned ?? nextFollowUpSkill(members, seasonsAhead, followUps[block]?.at(-1));
+      const skill =
+        planned ??
+        nextFollowUpSkill({
+          members,
+          seasonsAhead,
+          previousSkill: followUps[block]?.at(-1),
+          goal: input.followUpGoal ?? "core"
+        });
       if (!planned && skill) (followUps[block] ??= []).push(skill);
       for (const state of members) {
         const age = state.player.age + seasonsAhead;
-        if (age >= ADVANCED_TRAINING_CUTOFF_AGE) state.missingLevelsAtCutoff ??= missing(state);
+        if (age >= ADVANCED_TRAINING_CUTOFF_AGE) {
+          state.missingPrimaryLevelsAtCutoff ??= missing(state, "primary");
+          state.missingLevelsAtCutoff ??= missing(state);
+        }
         if (skill) trainPlayer(state, skill, age);
+        if (state.weeksToPrimary === null && missing(state, "primary") === 0) {
+          state.weeksToPrimary = index + 1;
+        }
         if (state.weeksToCore === null && missing(state) === 0) state.weeksToCore = index + 1;
       }
     }
@@ -69,10 +92,15 @@ export function simulateBlocks(input: {
   return {
     outcomes: states.map((state) => {
       const missingLevelsAtCutoff = state.missingLevelsAtCutoff ?? missing(state);
+      const missingPrimaryLevelsAtCutoff =
+        state.missingPrimaryLevelsAtCutoff ?? missing(state, "primary");
       return {
         playerId: state.player.playerId,
+        isPrimaryByCutoff: missingPrimaryLevelsAtCutoff === 0,
         isCoreByCutoff: missingLevelsAtCutoff === 0,
+        weeksToPrimary: state.weeksToPrimary,
         weeksToCore: state.weeksToCore,
+        missingPrimaryLevelsAtCutoff,
         missingLevelsAtCutoff
       };
     }),
@@ -110,7 +138,9 @@ function createState(player: SimulatedPlayer): PlayerState {
     player,
     skills,
     progress,
+    weeksToPrimary: countMissingCoreLevels(player.role, player.skills, "primary") === 0 ? 0 : null,
     weeksToCore: countMissingCoreLevels(player.role, player.skills) === 0 ? 0 : null,
+    missingPrimaryLevelsAtCutoff: null,
     missingLevelsAtCutoff: null
   };
 }
@@ -130,35 +160,72 @@ function trainPlayer(state: PlayerState, skill: CoreSkill, age: number): void {
   });
 }
 
-function nextFollowUpSkill(
-  members: readonly PlayerState[],
-  seasonsAhead: number,
-  previousSkill: CoreSkill | undefined
-): CoreSkill | null {
-  const closest = members
-    .filter((state) => state.weeksToCore === null)
-    .map((state) =>
-      calculateCoreNeeds({
-        ...state.player,
-        age: state.player.age + seasonsAhead,
-        skills: state.skills,
-        progress: state.progress
-      })
-    )
-    .sort((left, right) => totalPoints(left) - totalPoints(right))[0];
+function nextFollowUpSkill(input: {
+  members: readonly PlayerState[];
+  seasonsAhead: number;
+  previousSkill: CoreSkill | undefined;
+  goal: FollowUpGoal;
+}): CoreSkill | null {
+  const { members, seasonsAhead, previousSkill } = input;
+  const withoutPrimary = members.filter((state) => state.weeksToPrimary === null);
+  const pending =
+    input.goal === "primary" && withoutPrimary.length > 0
+      ? withoutPrimary
+      : members.filter((state) => state.weeksToCore === null);
+  const closest = (
+    pending.length > 0
+      ? pending.map((state) => ({ state, needs: remainingNeeds(state, seasonsAhead) }))
+      : // Once everyone is Core, the block works on the preferred levels.
+        members
+          .map((state) => ({
+            state,
+            needs: remainingNeeds(state, seasonsAhead, PREFERRED_SKILL_LEVELS[state.player.role])
+          }))
+          .filter(({ needs }) => totalPoints(needs) > 0)
+  ).sort((left, right) => totalPoints(left.needs) - totalPoints(right.needs))[0];
   if (!closest) return null;
-  if (previousSkill && (closest[previousSkill] ?? 0) > 0) return previousSkill;
-  return CORE_SKILLS.reduce((left, right) =>
-    (closest[right] ?? 0) > (closest[left] ?? 0) ? right : left
+  const needs = selectPrimaryNeeds(closest.state.player.role, closest.needs);
+  return previousSkill && (needs[previousSkill] ?? 0) > 0 ? previousSkill : findLargestNeed(needs);
+}
+
+/** Secondary skills wait until the primary ones are complete. */
+function selectPrimaryNeeds(role: CoreRole, needs: CoreSkillLevels): CoreSkillLevels {
+  const primary = Object.fromEntries(
+    Object.entries(needs).filter(
+      ([skill]) => !CORE_SECONDARY_SKILLS[role].includes(skill as CoreSkill)
+    )
   );
+  return Object.keys(primary).length > 0 ? primary : needs;
 }
 
 function totalPoints(needs: CoreSkillLevels): number {
   return Object.values(needs).reduce((total, points) => total + points, 0);
 }
 
-function missing(state: PlayerState): number {
-  return countMissingCoreLevels(state.player.role, state.skills);
+function missing(state: PlayerState, scope: "all" | "primary" = "all"): number {
+  return countMissingCoreLevels(state.player.role, state.skills, scope);
+}
+
+function remainingNeeds(
+  state: PlayerState,
+  seasonsAhead: number,
+  levels: Readonly<CoreSkillLevels> = CORE_SKILL_THRESHOLDS[state.player.role]
+): CoreSkillLevels {
+  return calculateCoreNeeds(
+    {
+      ...state.player,
+      age: state.player.age + seasonsAhead,
+      skills: state.skills,
+      progress: state.progress
+    },
+    levels
+  );
+}
+
+function findLargestNeed(needs: CoreSkillLevels): CoreSkill {
+  return CORE_SKILLS.reduce((left, right) =>
+    (needs[right] ?? 0) > (needs[left] ?? 0) ? right : left
+  );
 }
 
 function groupByBlock(
