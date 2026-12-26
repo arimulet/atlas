@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { MarketComparable } from "@atlas/domain";
-import { Comparables, ValueRange } from "../MarketValueDetails";
+import { Comparables, ValuationConfidence, ValueRange } from "../MarketValueDetails";
 
 describe("market value details", () => {
   it("shows the expected value between the minimum and maximum", () => {
@@ -51,6 +51,27 @@ describe("market value details", () => {
     expect(html).toContain("1,000");
     expect(html).toContain("92%");
     expect(html).not.toContain("1,200");
+    expect(html).toContain('aria-label="Show skills of Comparable Player at the time of transfer"');
+  });
+
+  it("shows the confidence and flags valuations without comparable sales", () => {
+    const backed = renderToStaticMarkup(
+      <ValuationConfidence
+        confidence={{ level: "high", label: "High confidence" }}
+        isFormulaOnly={false}
+      />
+    );
+    const formulaOnly = renderToStaticMarkup(
+      <ValuationConfidence
+        confidence={{ level: "low", label: "Low confidence" }}
+        isFormulaOnly
+      />
+    );
+
+    expect(backed).toContain("is-high");
+    expect(backed).not.toContain("no sales");
+    expect(formulaOnly).toContain("is-low");
+    expect(formulaOnly).toContain("no sales");
   });
 
   it("explains when an estimate has no direct comparable evidence", () => {

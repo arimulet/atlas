@@ -36,6 +36,24 @@ export function normalizeSeasonWeek(gameWeek: number): number {
   return ((gameWeek - SEASON_61_BASE_GAME_WEEK) % WEEKS_PER_SOKKER_SEASON) + 1;
 }
 
+/** Players turn a year older when the season starts, early on Saturday (UTC). */
+const REFERENCE_GAME_WEEK = 1223;
+const REFERENCE_GAME_WEEK_START = Date.UTC(2026, 11, 19, 5);
+const MILLISECONDS_PER_WEEK = 7 * 86_400_000;
+
+/**
+ * The market sync labels a sale with the week in which it runs, so a sale closed just before the
+ * week change is stored one week ahead. At a season change that makes the player look a year
+ * younger than they are. A label may only be moved back, never forward.
+ */
+export function resolveTransferGameWeek(gameWeek: number, transferDate: Date): number {
+  const elapsedWeeks = Math.floor(
+    (transferDate.getTime() - REFERENCE_GAME_WEEK_START) / MILLISECONDS_PER_WEEK
+  );
+  if (!Number.isFinite(elapsedWeeks)) return gameWeek;
+  return REFERENCE_GAME_WEEK + elapsedWeeks === gameWeek - 1 ? gameWeek - 1 : gameWeek;
+}
+
 export function addSokkerWeeks(ageYYWW: number, weeksToAdd: number): number {
   if (weeksToAdd === 0) return ageYYWW;
   const years = Math.floor(ageYYWW);

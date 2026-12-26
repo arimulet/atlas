@@ -2,7 +2,7 @@ import type { MarketCalibrationConfig } from "./calibration-types.js";
 
 export const MARKET_CALIBRATION_CONFIG: MarketCalibrationConfig = {
   maxComparables: 10,
-  minimumSimilarity: 0.75,
+  minimumSimilarity: 0.9,
   requireMatchingProfile: true,
   maxAgeDifference: 0,
   maxSeasonWeekDifference: 4,

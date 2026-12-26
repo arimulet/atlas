@@ -67,7 +67,7 @@ export interface PlayerMarketValueViewModel {
     current: MarketValueAmount;
     nextSkillUp: ProjectionPointViewModel | null;
     targetCompletion: ProjectionPointViewModel | null;
-    peak: { value: MarketValueAmount; age: string; step: number; range: MarketValueRangeViewModel | null; basedOnFundamentalOnly?: boolean } | null;
+    peak: { value: MarketValueAmount; age: string; step: number; range: MarketValueRangeViewModel | null; confidence: ConfidenceViewModel; basedOnFundamentalOnly?: boolean } | null;
     points: ProjectionPointViewModel[];
     confidence: ConfidenceViewModel;
   } | null;
@@ -367,6 +367,7 @@ function createProjectionViewModel(
           age: peakPoint?.age ?? formatAge(typeof projection.peak.age === "number" ? Math.floor(projection.peak.age) : null),
           step: projection.peak.step,
           range: peakPoint?.range ?? null,
+          confidence: peakPoint?.confidence ?? confidence(projection.confidence),
           basedOnFundamentalOnly: peakPoint?.basedOnFundamentalOnly ?? true
         }
       : null,

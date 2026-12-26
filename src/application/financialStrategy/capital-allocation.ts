@@ -12,7 +12,8 @@ import {
   type PlayerTransferRecord,
   type DevelopmentProfile,
   analyzeSquadDepth,
-  generateSquadPlanningRecommendations
+  generateSquadPlanningRecommendations,
+  resolveTransferGameWeek
 } from "@atlas/domain";
 import {
   findFinalMarketTransfersUpToDate,
@@ -150,7 +151,7 @@ function mapPersistedToTransferRecord(
     transferId: transfer.transferKey,
     playerId: transfer.playerId,
     transferDate: transfer.transferDate,
-    gameWeek: transfer.gameWeek,
+    gameWeek: resolveTransferGameWeek(transfer.gameWeek, transfer.transferDate),
     salePrice: Math.round(transfer.salePrice / transferRate),
     currency: "USD",
     age: transfer.age,

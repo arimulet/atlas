@@ -1,5 +1,11 @@
 import type { MarketComparable, MarketValueRange } from "@atlas/domain";
-import { formatMarketMoney } from "@/app/view-models/market-value-view-model";
+import { formatSokkerSeasonWeek } from "@/app/formatters";
+import {
+  formatMarketMoney,
+  type ConfidenceViewModel
+} from "@/app/view-models/market-value-view-model";
+import { SkillsTooltip } from "@/components/SkillsTooltip";
+
 export function ValueRange({
   range,
   currency
@@ -14,6 +20,28 @@ export function ValueRange({
       <strong>{formatMarketMoney(range.expected, currency)}</strong>
       <small aria-label="Maximum">{formatMarketMoney(range.high, currency)}</small>
     </div>
+  );
+}
+
+export function ValuationConfidence({
+  confidence,
+  isFormulaOnly
+}: {
+  confidence: ConfidenceViewModel;
+  isFormulaOnly: boolean;
+}) {
+  const explanation = isFormulaOnly
+    ? "No comparable sales: estimated from age and skills only"
+    : "Backed by comparable sales";
+
+  return (
+    <span
+      className={`atlas-market-value__confidence is-${confidence.level}`}
+      title={`${confidence.label}. ${explanation}.`}
+    >
+      {confidence.label.replace(" confidence", "")}
+      {isFormulaOnly ? " · no sales" : null}
+    </span>
   );
 }
 
@@ -43,8 +71,7 @@ export function Comparables({
             {comparables.map((comparable, index) => (
               <tr key={comparable.transfer.transferId ?? index}>
                 <td>
-                  {comparable.transfer.playerName ??
-                    `Player ${comparable.transfer.playerId ?? "—"}`}
+                  <ComparablePlayer transfer={comparable.transfer} />
                 </td>
                 <td>{comparable.transfer.age}</td>
                 <td>{formatMarketMoney(comparable.normalizedSalePrice, currency)}</td>
@@ -57,5 +84,22 @@ export function Comparables({
         <p>No direct market comparables available.</p>
       )}
     </section>
+  );
+}
+
+function ComparablePlayer({ transfer }: { transfer: MarketComparable["transfer"] }) {
+  const name = transfer.playerName ?? `Player ${transfer.playerId ?? "—"}`;
+  // The formatter marks weeks as approximate, but a sale week is exact.
+  const saleWeek = formatSokkerSeasonWeek(transfer.gameWeek).replace(/^~/, "");
+
+  return (
+    <span className="atlas-market-value__comparable-player">
+      {name}
+      <SkillsTooltip
+        skills={{ ...transfer.skills }}
+        title={`${name} · ${saleWeek}`}
+        triggerLabel={`Show skills of ${name} at the time of transfer`}
+      />
+    </span>
   );
 }
