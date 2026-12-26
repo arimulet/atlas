@@ -61,16 +61,19 @@ export function readTrainingIntensity(
 }
 
 /** Points still needed for each Core skill, expressed at the base training age. */
-export function calculateCoreNeeds(input: {
-  role: CoreRole;
-  age: number;
-  talentFactor: number;
-  skills: Partial<Record<DevelopmentSkill, number | null>>;
-  progress: Partial<Record<DevelopmentSkill, number>>;
-}): CoreSkillLevels {
+export function calculateCoreNeeds(
+  input: {
+    role: CoreRole;
+    age: number;
+    talentFactor: number;
+    skills: Partial<Record<DevelopmentSkill, number | null>>;
+    progress: Partial<Record<DevelopmentSkill, number>>;
+  },
+  levels: Readonly<CoreSkillLevels> = CORE_SKILL_THRESHOLDS[input.role]
+): CoreSkillLevels {
   const needs: CoreSkillLevels = {};
   for (const skill of CORE_SKILLS) {
-    const target = CORE_SKILL_THRESHOLDS[input.role][skill] ?? 0;
+    const target = levels[skill] ?? 0;
     const current = input.skills[skill] ?? 0;
     if (current >= target) continue;
 
