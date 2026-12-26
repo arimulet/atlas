@@ -5,7 +5,8 @@ import {
 } from "../training/index.js";
 import { DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, MAX_SKILL_LEVEL } from "../training/constants.js";
 import type { Confidence } from "../types.js";
-import { toTrainingDomainSkill, validateDevelopmentTarget } from "./training-path.js";
+import { validateDevelopmentTarget } from "./training-path.js";
+import { toTrainingDomainSkill } from "./weekly-training.js";
 import {
   DEFAULT_DEVELOPMENT_TRAJECTORY_MAX_WEEKS,
   resolveDevelopmentTrajectoryHorizonWeeks

@@ -14,6 +14,14 @@ export interface TrainingPathPlayer extends DevelopmentPlayer {
   age: number;
 }
 
+export interface SharedTrainingSession {
+  skill: DevelopmentSkill;
+  /** Age during the session, which grows when a season starts. */
+  age: number;
+  /** False once the player reaches the advanced cutoff. */
+  canTrainAdvanced: boolean;
+}
+
 export interface TrainingPathContext {
   player: TrainingPathPlayer;
   target: PlayerDevelopmentTarget;
@@ -23,6 +31,8 @@ export interface TrainingPathContext {
   expectedWeeklyTrainingPoints?: number;
   formationContinuation?: { afterStep: number; weeklyPoints: number };
   formationFromAge?: { age: number; weeklyPoints: number };
+  /** Weekly sessions the player shares with its formation. The path is individual after them. */
+  sharedSessions?: readonly SharedTrainingSession[];
   residualTraining?: {
     referenceWeeklyPoints: number;
     progress: Partial<Record<DevelopmentSkill, HistoricalSkillProgress>>;

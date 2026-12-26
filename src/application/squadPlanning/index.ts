@@ -32,6 +32,8 @@ import {
   calculateGameWeek,
   getSokkerSeason,
   meetsCoreSkillStandard,
+  NEUTRAL_HISTORICAL_TALENT,
+  resolveProjectionTalent,
   normalizeSeasonWeek,
   resolveTransferGameWeek,
   type DevelopmentCurrentSkillProgress,
@@ -60,6 +62,11 @@ import {
   recordActionQueueCache,
   recordActionQueueCount
 } from "../action-queue-timing.js";
+import {
+  formationForTrainingPosition,
+  planSquadSharedTraining,
+  type PlayerSharedTraining
+} from "./shared-training.js";
 import type { SquadAssessmentData } from "./types.js";
 
 export type {
@@ -123,25 +130,32 @@ const SQUAD_ASSESSMENT_CACHE_TTL_MS = 60 * 1000;
 export async function getPlayerPlanningRole(clubId: ClubId, playerId: number) {
   const club = await clubRepository.findById(clubId.toString());
   if (!club) throw new Error(`Club not found: ${clubId}`);
-  const [snapshot, weeks, override, assignment] = await Promise.all([
-    snapshotRepository
-      .findLatestNByPlayer(club.clubId, playerId, 1)
-      .then((snapshots) => snapshots[0] ?? null),
-    trainingWeekRepository.listByPlayer(club.clubId, playerId),
-    playerRepository.findDevelopmentOverride({ clubId: club.clubId, playerId }),
+  const [snapshot, weeks, developmentOverrides, assignment] = await Promise.all([
+    snapshotRepository.findLatestByClub(club.clubId),
+    trainingWeekRepository.listByClub(club.clubId),
+    playerRepository.listDevelopmentOverrides(club.clubId),
     playerRepository.findSquadRole({ clubId: club.clubId, playerId })
   ]);
   const player = snapshot?.players.find((item) => item.playerId === playerId);
   if (!snapshot || !player) return null;
-  const history = buildTrainingHistories(weeks).get(playerId) ?? null;
+  const histories = buildTrainingHistories(weeks);
+  const overrides = new Map(developmentOverrides.map((item) => [item.playerId, item]));
+  const snapshotGameWeek = resolveEffectiveSnapshotGameWeek(snapshot);
+  const sharedTraining = planSquadSharedTraining({
+    players: snapshot.players,
+    histories,
+    overrides,
+    snapshotGameWeek
+  });
   return assessSquadRole(
     buildPlayerContext(
       player,
-      history,
-      override,
+      histories.get(playerId) ?? null,
+      overrides.get(playerId) ?? null,
       assignment,
-      resolveEffectiveSnapshotGameWeek(snapshot),
-      snapshot.snapshotDate
+      snapshotGameWeek,
+      snapshot.snapshotDate,
+      sharedTraining.get(playerId) ?? null
     )
   );
 }
@@ -229,15 +243,10 @@ async function computeSquadAssessment(
           ? measureActionQueue("squad_snapshot", () =>
               snapshotRepository.findLatestByClub(club.clubId)
             )
-          : snapshotRepository
-              .findLatestNByPlayer(club.clubId, options.playerId, 1)
-              .then((snapshots) => snapshots[0] ?? null),
+          : // One player also needs the squad that shares its training blocks.
+            snapshotRepository.findLatestByClub(club.clubId),
       options?.trainingWeeks ??
-        (options?.playerId === undefined
-          ? measureActionQueue("training_weeks", () =>
-              trainingWeekRepository.listByClub(club.clubId)
-            )
-          : trainingWeekRepository.listByPlayer(club.clubId, options.playerId)),
+        measureActionQueue("training_weeks", () => trainingWeekRepository.listByClub(club.clubId)),
       options?.persistedPlayers
         ? Promise.resolve(
             options.persistedPlayers
@@ -268,8 +277,7 @@ async function computeSquadAssessment(
                 ): player is PersistedPlayer & {
                   development: NonNullable<PersistedPlayer["development"]>;
                 } =>
-                  Boolean(player.development) &&
-                  (options.playerId === undefined || player.playerId === options.playerId)
+                  Boolean(player.development)
               )
               .map((player) => ({
                 id: player.id,
@@ -280,11 +288,7 @@ async function computeSquadAssessment(
                 targetLevels: player.development.targetLevels
               }))
           )
-        : options?.playerId === undefined
-          ? playerRepository.listDevelopmentOverrides(club.clubId)
-          : playerRepository
-              .findDevelopmentOverride({ clubId: club.clubId, playerId: options.playerId })
-              .then((override) => (override ? [override] : [])),
+        : playerRepository.listDevelopmentOverrides(club.clubId),
       options?.includeMarketValues === false ? Promise.resolve([]) : countryRepo.getAll(),
       options?.includeMarketValues === false
         ? Promise.resolve([])
@@ -310,6 +314,12 @@ async function computeSquadAssessment(
   );
   const overrides = new Map(rawOverrides.map((override) => [override.playerId, override]));
   const effectiveGameWeek = resolveEffectiveSnapshotGameWeek(latest);
+  const sharedTraining = planSquadSharedTraining({
+    players: latest.players,
+    histories,
+    overrides,
+    snapshotGameWeek: effectiveGameWeek
+  });
   const contexts = latest.players
     .filter((player) => options?.playerId === undefined || player.playerId === options.playerId)
     .map((player) =>
@@ -319,7 +329,8 @@ async function computeSquadAssessment(
         overrides.get(player.playerId) ?? null,
         assignmentsByPlayer.get(player.playerId) ?? null,
         effectiveGameWeek,
-        latest.snapshotDate
+        latest.snapshotDate,
+        sharedTraining.get(player.playerId) ?? null
       )
     );
 
@@ -514,7 +525,8 @@ function buildPlayerContext(
   developmentOverride: PersistedPlayerDevelopmentOverride | null,
   assignment: PersistedSquadRoleAssignment | null,
   currentGameWeek: number | null,
-  currentDate: Date
+  currentDate: Date,
+  playerSharedTraining: PlayerSharedTraining | null
 ): SquadPlayerContext {
   const developmentPlayer: DevelopmentPlayer = {
     playerId: player.playerId,
@@ -533,6 +545,8 @@ function buildPlayerContext(
   };
   const plan = buildPlan(developmentPlayer, override);
   const talent = history ? estimateTalentFromTrainingHistory(history) : null;
+  // Points use the neutral session. Talent only changes the cost, otherwise both effects cancel.
+  const projectionTalent = resolveProjectionTalent(talent);
   const validLatestTraining = history?.weeks
     .slice()
     .reverse()
@@ -547,14 +561,13 @@ function buildPlayerContext(
   const currentTrainingProgress = estimateCurrentTrainingProgress(
     history,
     player.age,
-    talent,
+    projectionTalent,
     currentGameWeek
   );
-  const talentValue = talent?.value ?? 1;
   const intensity =
     latestTraining?.intensity && latestTraining.intensity > 0 ? latestTraining.intensity : 100;
   const referenceWeeklyPoints = calculateProjectedWeeklyTrainingPoints({
-    talent: talentValue,
+    talent: NEUTRAL_HISTORICAL_TALENT,
     intensity,
     trainingKind: "advanced"
   });
@@ -567,36 +580,55 @@ function buildPlayerContext(
           allowKeeperResidual: developmentPlayer.formation === "GK",
           weeklyDirectPoints: (week) =>
             calculateProjectedWeeklyTrainingPoints({
-              talent: talentValue,
+              talent: NEUTRAL_HISTORICAL_TALENT,
               intensity: week.intensity,
               trainingKind: week.kind === "advanced" ? "advanced" : "formation"
             }),
           weeklyReferencePoints: (week) =>
             calculateProjectedWeeklyTrainingPoints({
-              talent: talentValue,
+              talent: NEUTRAL_HISTORICAL_TALENT,
               intensity: week.intensity,
               trainingKind: "advanced"
             })
         });
+  const sharedTraining: SquadPlayerContext["sharedTraining"] =
+    playerSharedTraining && playerSharedTraining.sessions.length > 0
+      ? {
+          sharedSessions: playerSharedTraining.sessions,
+          ...(playerSharedTraining.formationFromAge === null
+            ? {}
+            : {
+                formationFromAge: {
+                  age: playerSharedTraining.formationFromAge,
+                  weeklyPoints: calculateProjectedWeeklyTrainingPoints({
+                    talent: NEUTRAL_HISTORICAL_TALENT,
+                    intensity,
+                    trainingKind: "formation"
+                  })
+                }
+              })
+        }
+      : undefined;
   const trainingPath = generatePlayerTrainingPath({
     player: { ...developmentPlayer, age: player.age ?? 16 },
     target: plan.target,
     developmentGap: plan.gap,
-    talent,
+    talent: projectionTalent,
     trainingHistory: history ? [history] : undefined,
     expectedWeeklyTrainingPoints: calculateProjectedWeeklyTrainingPoints({
-      talent: talentValue,
+      talent: NEUTRAL_HISTORICAL_TALENT,
       intensity,
       trainingKind: player.training.advanced ? "advanced" : "formation"
     }),
-    residualTraining: { referenceWeeklyPoints, progress: historicalProgress }
+    residualTraining: { referenceWeeklyPoints, progress: historicalProgress },
+    ...sharedTraining
   });
   const projection = buildProjection({
     player,
     developmentPlayer,
     target: plan.target,
     trainingPath,
-    talent,
+    talent: projectionTalent,
     latestTraining,
     isAdvancedTraining: player.training.advanced,
     currentTrainingProgress,
@@ -616,6 +648,7 @@ function buildPlayerContext(
     developmentGap: plan.gap,
     trainingPath,
     projection,
+    sharedTraining,
     hasDevelopmentPlan: developmentOverride !== null,
     talent,
     trainingHistory: history,
@@ -916,15 +949,16 @@ function createScenarioProjection(
       observedPosition: context.observedPosition ?? null
     };
     const intensity = context.projection.assumptions.expectedIntensity;
+    const talent = resolveProjectionTalent(context.talent ?? null);
     const expectedWeeklyTrainingPoints = calculateProjectedWeeklyTrainingPoints({
-      talent: context.talent?.value ?? 1,
+      talent: NEUTRAL_HISTORICAL_TALENT,
       intensity,
       trainingKind
     });
     const path = generatePlayerTrainingPath({
       player,
       target: context.developmentPlan.target,
-      talent: context.talent,
+      talent,
       expectedWeeklyTrainingPoints:
         formationAfterStep === undefined
           ? expectedWeeklyTrainingPoints
@@ -933,7 +967,8 @@ function createScenarioProjection(
       formationContinuation:
         formationAfterStep === undefined
           ? undefined
-          : { afterStep: formationAfterStep, weeklyPoints: expectedWeeklyTrainingPoints }
+          : { afterStep: formationAfterStep, weeklyPoints: expectedWeeklyTrainingPoints },
+      ...context.sharedTraining
     });
     const projection = projectDevelopment({
       player,
@@ -941,7 +976,7 @@ function createScenarioProjection(
       path,
       currentGameWeek: context.projection.generatedAtGameWeek,
       currentDate: context.projection.generatedAtDate,
-      talent: context.talent ?? null,
+      talent,
       expectedWeeklyTrainingPoints,
       trainingAssumptions: {
         trainingKind,
@@ -1015,7 +1050,7 @@ export function estimateCurrentTrainingProgress(
             (c) => c.direction === "up" && isMatchingSkill(c.skill, currentSkill)
           )
         )?.week ?? 0;
-    const talentValue = talent?.value ?? 1.0;
+    const progressTalent = resolveProjectionTalent(talent);
     const accumulatedPoints = weeks
       .filter(
         (week) =>
@@ -1029,7 +1064,7 @@ export function estimateCurrentTrainingProgress(
         (sum, week) =>
           sum +
           calculateProjectedWeeklyTrainingPoints({
-            talent: talentValue,
+            talent: NEUTRAL_HISTORICAL_TALENT,
             intensity: week.intensity,
             trainingKind: week.kind === "advanced" ? "advanced" : "formation"
           }),
@@ -1043,7 +1078,7 @@ export function estimateCurrentTrainingProgress(
       const currentLevel = latestProcessedWeek.skillLevelAfter;
       try {
         const required = calculateRequiredTrainingPoints({
-          talent: talent?.value ?? 1,
+          talent: progressTalent.value ?? NEUTRAL_HISTORICAL_TALENT,
           age: playerAge,
           skill: currentSkill,
           targetSkillLevel: currentLevel + 1
@@ -1093,7 +1128,7 @@ function buildProjection(input: {
       ? input.latestTraining.intensity
       : 100;
   const expectedWeeklyTrainingPoints = calculateProjectedWeeklyTrainingPoints({
-    talent: input.talent?.value ?? 1,
+    talent: NEUTRAL_HISTORICAL_TALENT,
     intensity: expectedIntensity,
     trainingKind
   });
@@ -1190,13 +1225,6 @@ function toDomainSkillsChange(
     up: change.up,
     down: change.down
   };
-}
-
-function formationForTrainingPosition(position: number): "GK" | "DEF" | "MID" | "ATT" {
-  if (position === 0) return "GK";
-  if (position === 1) return "DEF";
-  if (position === 3) return "ATT";
-  return "MID";
 }
 
 function mapTrainingSkill(
