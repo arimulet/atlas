@@ -10,6 +10,7 @@ import {
   deduplicateTransferRecords,
   estimateComparableMarketValue,
   findMarketComparables,
+  resolveTransferGameWeek,
   MARKET_CALIBRATION_CONFIG,
   runMarketValueBacktest,
   type MarketValueBacktestSample,
@@ -72,7 +73,7 @@ describe("Player Market comparable calibration", () => {
     expect(1 - primaryDifference).toBeGreaterThan(1 - irrelevantDifference);
   });
 
-  it("makes high-level skill differences more significant", () => {
+  it("weighs the same level gap equally at any skill level", () => {
     const low = calculatePlayerMarketSimilarity(
       player({ skills: { ...player().skills, defender: 7 } }),
       transfer({ skills: { ...player().skills, defender: 5 } })
@@ -82,7 +83,45 @@ describe("Player Market comparable calibration", () => {
       transfer({ skills: { ...player().skills, defender: 13 } })
     );
 
-    expect(1 - elite).toBeGreaterThan(1 - low);
+    expect(low).toBeLessThan(0.95);
+    expect(elite).toBeCloseTo(low);
+  });
+
+  it("keeps close players and rejects distant ones with the default minimum", () => {
+    const target = player({
+      skills: { pace: 10, technique: 8, passing: 4, keeper: 0, defender: 11, playmaker: 9, striker: 3 }
+    });
+    const sale = (transferId: string, defender: number, pace: number, technique: number, passing: number) =>
+      transfer({
+        transferId,
+        skills: { ...target.skills, defender, pace, technique, passing }
+      });
+
+    const comparables = findMarketComparables(target, [
+      sale("one-level-away", 10, 9, 7, 6),
+      sale("two-primary-levels-away", 9, 8, 8, 2),
+      sale("spread-gaps", 9, 9, 5, 5)
+    ]);
+
+    expect(comparables.map((item) => item.transfer.transferId)).toEqual(["one-level-away"]);
+  });
+
+  it("ranks a closer older sale above a less similar recent one", () => {
+    const asOfDate = new Date("2026-08-01T00:00:00.000Z");
+    const comparables = findMarketComparables(
+      player(),
+      [
+        transfer({
+          transferId: "recent",
+          transferDate: new Date("2026-07-30"),
+          skills: { ...player().skills, defender: 12 }
+        }),
+        transfer({ transferId: "closer", transferDate: new Date("2026-02-01") })
+      ],
+      { asOfDate }
+    );
+
+    expect(comparables.map((item) => item.transfer.transferId)).toEqual(["closer", "recent"]);
   });
 
   it("uses progressive age similarity and penalizes a large age gap", () => {
@@ -203,7 +242,7 @@ describe("Player Market comparable calibration", () => {
     const comparable = estimateComparableMarketValue(
       player({ age: 19, skills: { ...player().skills, defender: 12 } }),
       [transfer({ age: 22, skills: { ...player().skills, defender: 11 }, salePrice: 2_000_000 })],
-      { maxAgeDifference: 3 }
+      { maxAgeDifference: 3, minimumSimilarity: 0.7 }
     );
 
     expect(comparable.comparables[0]?.adjustedSalePrice).toBeGreaterThan(0);
@@ -235,7 +274,8 @@ describe("Player Market comparable calibration", () => {
 
     const strictComparables = findMarketComparables(player(), [defender, midfielder]);
     const crossProfileComparables = findMarketComparables(player(), [defender, midfielder], {
-      requireMatchingProfile: false
+      requireMatchingProfile: false,
+      minimumSimilarity: 0.7
     });
 
     expect(strictComparables.map((item) => item.transfer.transferId)).toEqual(["defender"]);
@@ -638,15 +678,15 @@ describe("Player Market comparable calibration", () => {
     expect(estimate.outliers).toEqual([]);
   });
 
-  it("matches comparables within +/-4 season weeks including season boundaries with adjusted age", () => {
+  it("matches comparables from the current season week and the four before it", () => {
     const asOfDate = new Date("2026-04-01T00:00:00.000Z");
     // Season 61 base is 976 -> season 61 week 12 is 976 + 11 = 987
     const targetPlayer = player({ age: 18, gameWeek: 987 });
     const transfers = [
       transfer({ transferId: "same-season-in", age: 18, gameWeek: 983, transferDate: asOfDate, salePrice: 900_000 }), // week 8 (-4)
       transfer({ transferId: "same-season-out", age: 18, gameWeek: 982, transferDate: asOfDate, salePrice: 900_000 }), // week 7 (-5)
-      transfer({ transferId: "next-season-in", age: 19, gameWeek: 991, transferDate: asOfDate, salePrice: 950_000 }), // next season week 3 (+4)
-      transfer({ transferId: "next-season-out", age: 19, gameWeek: 992, transferDate: asOfDate, salePrice: 950_000 }), // next season week 4 (+5)
+      transfer({ transferId: "current-week", age: 18, gameWeek: 987, transferDate: asOfDate, salePrice: 950_000 }), // same week
+      transfer({ transferId: "following-week", age: 18, gameWeek: 988, transferDate: asOfDate, salePrice: 950_000 }), // week 13 (+1)
       transfer({ transferId: "same-age-wrong-week", age: 18, gameWeek: 978, transferDate: asOfDate, salePrice: 950_000 }) // week 3 (-9)
     ];
 
@@ -654,9 +694,9 @@ describe("Player Market comparable calibration", () => {
     const ids = comparables.map((item) => item.transfer.transferId);
 
     expect(ids).toContain("same-season-in");
-    expect(ids).toContain("next-season-in");
+    expect(ids).toContain("current-week");
     expect(ids).not.toContain("same-season-out");
-    expect(ids).not.toContain("next-season-out");
+    expect(ids).not.toContain("following-week");
     expect(ids).not.toContain("same-age-wrong-week");
   });
 
@@ -667,8 +707,9 @@ describe("Player Market comparable calibration", () => {
     const transfers = [
       transfer({ transferId: "prev-season-in", age: 17, gameWeek: 986, transferDate: asOfDate, salePrice: 850_000 }), // season 61 week 11 (-4)
       transfer({ transferId: "prev-season-out", age: 17, gameWeek: 985, transferDate: asOfDate, salePrice: 850_000 }), // season 61 week 10 (-5)
-      transfer({ transferId: "same-season-in", age: 18, gameWeek: 994, transferDate: asOfDate, salePrice: 880_000 }), // season 62 week 6 (+4)
-      transfer({ transferId: "same-season-out", age: 18, gameWeek: 995, transferDate: asOfDate, salePrice: 880_000 }) // season 62 week 7 (+5)
+      transfer({ transferId: "same-season-in", age: 18, gameWeek: 989, transferDate: asOfDate, salePrice: 880_000 }), // season 62 week 1 (-1)
+      transfer({ transferId: "same-season-out", age: 18, gameWeek: 991, transferDate: asOfDate, salePrice: 880_000 }), // season 62 week 3 (+1)
+      transfer({ transferId: "other-season-in", age: 17, gameWeek: 1000, transferDate: asOfDate, salePrice: 850_000 }) // season 62 week 12 (-3), another season
     ];
 
     const comparables = findMarketComparables(targetPlayer, transfers, { asOfDate });
@@ -676,8 +717,16 @@ describe("Player Market comparable calibration", () => {
 
     expect(ids).toContain("prev-season-in");
     expect(ids).toContain("same-season-in");
+    expect(ids).toContain("other-season-in");
     expect(ids).not.toContain("prev-season-out");
     expect(ids).not.toContain("same-season-out");
   });
-});
 
+  it("moves back a sale labelled with the week that had not started yet", () => {
+    // The season change of 2026-12-19: this sale closed the evening before.
+    expect(resolveTransferGameWeek(1223, new Date("2026-12-18T17:10:55.000Z"))).toBe(1222);
+    expect(resolveTransferGameWeek(1223, new Date("2026-12-19T16:58:53.000Z"))).toBe(1223);
+    expect(resolveTransferGameWeek(1210, new Date("2026-09-18T22:54:09.000Z"))).toBe(1209);
+    expect(resolveTransferGameWeek(1221, new Date("2026-12-13T09:59:53.000Z"))).toBe(1221);
+  });
+});

@@ -1,5 +1,4 @@
 import {
-  calculateMarketSkillCurve,
   estimatePlayerMarketValue,
   type PlayerMarketValueConfig
 } from "./index.js";
@@ -35,6 +34,8 @@ import type {
 const VALID_MINIMUM_AGE = 15;
 const VALID_MAXIMUM_AGE = 45;
 const VALID_MAXIMUM_SKILL = 20;
+/** 90% similarity equals a weighted distance of about 1.4 levels (the square root of two). */
+const SIMILARITY_LOSS_PER_LEVEL = 0.1 / Math.SQRT2;
 
 export function calculatePlayerMarketSimilarity(
   target: MarketComparableTarget,
@@ -61,24 +62,25 @@ export function calculatePlayerMarketSimilarity(
     targetProfile,
     config
   );
-  const ageSimilarity = calculateComparableAgeSimilarity(targetAge ?? 0, comparable.age);
+  if (skillSimilarity === null || skillSimilarity === 0) return 0;
+
+  const ageSimilarity = calculateAgePenaltySimilarity(
+    targetAge,
+    targetSeasonWeek,
+    comparable.age,
+    comparableSeasonWeek
+  );
   const profileSimilarity = calculateProfileSimilarity(
     targetProfile,
     comparableProfile,
     targetPlayer,
     comparable
   );
-  const availableComponents = [skillSimilarity, ageSimilarity, profileSimilarity].filter(
-    (component): component is number => component !== null
+  return clamp(
+    skillSimilarity - (1 - ageSimilarity) * 0.2 - (1 - profileSimilarity) * 0.2,
+    0,
+    1
   );
-  if (availableComponents.length === 0) return 0;
-  if (skillSimilarity === 0) return 0;
-
-  const weightedScore =
-    (skillSimilarity ?? 0) * 0.6 + ageSimilarity * 0.2 + profileSimilarity * 0.2;
-  const availableWeight =
-    (skillSimilarity === null ? 0 : 0.6) + 0.2 + (profileSimilarity === null ? 0 : 0.2);
-  return clamp(weightedScore / Math.max(availableWeight, 0.01), 0, 1);
 }
 
 export function calculateComparableAgeSimilarity(targetAge: number, comparableAge: number): number {
@@ -348,19 +350,35 @@ function calculateSkillSimilarity(
     (total, item) => total + DEVELOPMENT_PRIORITY_WEIGHTS[item.priority],
     0
   );
-  const distance = known.reduce((total, item) => {
-    const diff = Math.abs(item.target - item.comparable);
-    const curveDistance = Math.abs(
-      calculateMarketSkillCurve(item.target) - calculateMarketSkillCurve(item.comparable)
-    );
-    const maxCurve = calculateMarketSkillCurve(VALID_MAXIMUM_SKILL);
-    const priorityWeight = DEVELOPMENT_PRIORITY_WEIGHTS[item.priority];
-    const penaltyMultiplier = item.priority === "primary" ? (diff >= 2 ? 3.0 : 1.8) : 1;
-    return (
-      total + ((curveDistance * penaltyMultiplier) / Math.max(maxCurve, 1)) * priorityWeight
-    );
-  }, 0);
-  return clamp(1 - distance / Math.max(totalWeight, 1), 0, 1);
+  const squaredDistance = known.reduce(
+    (total, item) =>
+      total +
+      Math.pow(item.target - item.comparable, 2) * DEVELOPMENT_PRIORITY_WEIGHTS[item.priority],
+    0
+  );
+  // Root mean square: one wide gap costs more than the same gap spread over several skills.
+  const levelDistance = Math.sqrt(squaredDistance / Math.max(totalWeight, 1));
+  return clamp(1 - levelDistance * SIMILARITY_LOSS_PER_LEVEL, 0, 1);
+}
+
+/** Inside the season-week window an age of 18 and one of 19 can be a few weeks apart. */
+function calculateAgePenaltySimilarity(
+  targetAge: number | null | undefined,
+  targetSeasonWeek: number | null,
+  comparableAge: number,
+  comparableSeasonWeek: number | null
+): number {
+  if (typeof targetAge !== "number") return 0;
+  if (targetSeasonWeek === null || comparableSeasonWeek === null) {
+    return calculateComparableAgeSimilarity(targetAge, comparableAge);
+  }
+  const weeksApart = Math.abs(
+    (Math.floor(targetAge) - Math.floor(comparableAge)) * WEEKS_PER_SOKKER_SEASON +
+      targetSeasonWeek -
+      comparableSeasonWeek
+  );
+  const seasonsApart = Math.floor(weeksApart / WEEKS_PER_SOKKER_SEASON);
+  return calculateComparableAgeSimilarity(targetAge, Math.floor(targetAge) + seasonsApart);
 }
 
 function calculateProfileSimilarity(
@@ -636,8 +654,8 @@ function resolveCalibrationConfig(options: FindMarketComparablesOptions): Market
 
 function compareComparables(left: MarketComparable, right: MarketComparable): number {
   return (
-    right.adjustedSimilarityScore - left.adjustedSimilarityScore ||
-    right.similarityScore - left.similarityScore ||
+    right.similarityScore * right.dataQualityWeight -
+      left.similarityScore * left.dataQualityWeight ||
     right.transfer.transferDate.getTime() - left.transfer.transferDate.getTime() ||
     transferKey(left.transfer).localeCompare(transferKey(right.transfer))
   );
@@ -756,8 +774,13 @@ function isWithinAgeAndSeasonWeekWindow(
     const targetTotalWeeks = Math.floor(targetAge) * WEEKS_PER_SOKKER_SEASON + targetSeasonWeek;
     const comparableTotalWeeks =
       Math.floor(comparableAge) * WEEKS_PER_SOKKER_SEASON + comparableSeasonWeek;
-    const effectiveMaxWeekDiff = maxAgeDiff * WEEKS_PER_SOKKER_SEASON + maxWeekDiff;
-    return Math.abs(comparableTotalWeeks - targetTotalWeeks) <= effectiveMaxWeekDiff;
+    // The window looks back: the target's season week and the ones before it, in any season.
+    const weeksBehindTarget = targetTotalWeeks - comparableTotalWeeks;
+    const ageToleranceWeeks = maxAgeDiff * WEEKS_PER_SOKKER_SEASON;
+    return (
+      weeksBehindTarget >= -ageToleranceWeeks &&
+      weeksBehindTarget <= ageToleranceWeeks + maxWeekDiff
+    );
   }
   return Math.abs(Math.floor(targetAge) - Math.floor(comparableAge)) <= maxAgeDiff;
 }

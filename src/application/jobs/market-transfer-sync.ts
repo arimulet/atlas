@@ -14,7 +14,7 @@ import {
 import { createSokkerDataProvider } from "../importer/SokkerDataProviderFactory.js";
 import type { SokkerDataProvider } from "../importer/providers/SokkerDataProvider.js";
 
-import { getSokkerSeason, normalizeSeasonWeek } from "@atlas/domain";
+import { getSokkerSeason, normalizeSeasonWeek, resolveTransferGameWeek } from "@atlas/domain";
 
 export async function runMarketTransferSyncJob(
   login: string,
@@ -134,7 +134,10 @@ export async function runMarketTransferSyncJob(
                 const diffMs = transferDate.getTime() - new Date().getTime();
                 const msPerWeek = 7 * 24 * 60 * 60 * 1000;
                 const weekDiff = Math.round(diffMs / msPerWeek);
-                const transferGameWeek = currentContext.calendar.gameWeek + weekDiff;
+                const transferGameWeek = resolveTransferGameWeek(
+                  currentContext.calendar.gameWeek + weekDiff,
+                  transferDate
+                );
                 
                 await promoteToFinalMarketTransfer({
                   transferKey: latest.transferKey,
