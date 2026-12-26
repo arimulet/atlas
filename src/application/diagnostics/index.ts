@@ -10,6 +10,7 @@ import {
   generateBasicDiagnostic, 
   type BasicDiagnostic,
   calibratePlayerMarketValue,
+  resolveTransferGameWeek,
   type PlayerTransferRecord
 } from "@atlas/domain";
 
@@ -142,7 +143,7 @@ function mapMarketTransferToRecord(
     transferId: transfer.transferKey,
     playerId: transfer.playerId,
     transferDate: transfer.transferDate,
-    gameWeek: transfer.gameWeek,
+    gameWeek: resolveTransferGameWeek(transfer.gameWeek, transfer.transferDate),
     salePrice: Math.round(transfer.salePrice / transferRate),
     currency: "USD",
     age: transfer.age,
