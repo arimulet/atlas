@@ -3,10 +3,15 @@ import {
   calculateRequiredTrainingPoints,
   calculateWeeklyTrainingPoints
 } from "../training/index.js";
-import { DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, MAX_SKILL_LEVEL, MAX_STAMINA_LEVEL } from "../training/constants.js";
+import { DEFAULT_TALENT_FOR_RELATIVE_COMPARISON, MAX_SKILL_LEVEL } from "../training/constants.js";
 import { WEEKS_PER_SOKKER_SEASON } from "../sokker/calendar.js";
 import { DEVELOPMENT_PRIORITY_WEIGHTS, DEVELOPMENT_PROFILES } from "./profiles.js";
-import { RESIDUAL_STAMINA_FACTOR, RESIDUAL_TRAINING_FACTOR, RESIDUAL_TRAINING_SKILLS } from "./residual-training.js";
+import { RESIDUAL_TRAINING_SKILLS } from "./residual-training.js";
+import {
+  applyTrainingSession,
+  maximumTrainableLevel,
+  toTrainingDomainSkill
+} from "./weekly-training.js";
 import {
   DEFAULT_DEVELOPMENT_TRAJECTORY_MAX_AGE,
   resolveDevelopmentTrajectoryHorizonWeeks
@@ -16,13 +21,13 @@ import type {
   DevelopmentMilestone,
   DevelopmentSimulationState,
   PlayerTrainingPath,
+  SharedTrainingSession,
   TrainingPathCandidate,
   TrainingPathContext,
   TrainingPathPlayer,
   TrainingPathReason,
   TrainingPathStep
 } from "./training-path-types.js";
-import type { SkillTrainingCostSkill } from "../training/types.js";
 
 export const MAX_DEVELOPMENT_PATH_STEPS = 256;
 export const DEVELOPMENT_PATH_TIE_EPSILON = 0.05;
@@ -30,6 +35,8 @@ export const DEVELOPMENT_PATH_LOW_COST_EPSILON = 0.1;
 export const DEVELOPMENT_PATH_HIGH_RETURN_THRESHOLD = 0.5;
 export const DEVELOPMENT_PATH_WEEKS_PER_YEAR = WEEKS_PER_SOKKER_SEASON;
 export const DEFAULT_DEVELOPMENT_PATH_WEEKLY_POINTS = 50;
+
+type ResidualLevelChange = NonNullable<TrainingPathStep["residualChanges"]>[number];
 
 const DEVELOPMENT_SKILL_ORDER: readonly DevelopmentSkill[] = [
   "stamina",
@@ -41,21 +48,6 @@ const DEVELOPMENT_SKILL_ORDER: readonly DevelopmentSkill[] = [
   "playmaker",
   "striker"
 ];
-
-const DEVELOPMENT_TO_TRAINING_SKILL: Readonly<Record<DevelopmentSkill, SkillTrainingCostSkill>> = {
-  stamina: "stamina",
-  pace: "pace",
-  technique: "technique",
-  passing: "passing",
-  keeper: "keeper",
-  defender: "defending",
-  playmaker: "playmaking",
-  striker: "scoring"
-};
-
-export function toTrainingDomainSkill(skill: DevelopmentSkill): SkillTrainingCostSkill {
-  return DEVELOPMENT_TO_TRAINING_SKILL[skill];
-}
 
 export function createDevelopmentSimulationState(
   context: TrainingPathContext
@@ -83,7 +75,7 @@ export function createDevelopmentSimulationState(
       ? Object.fromEntries(RESIDUAL_TRAINING_SKILLS.flatMap((skill) => {
           const level = skills[skill];
           const progress = context.residualTraining?.progress[skill];
-          if (level === undefined || !progress || level >= (skill === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL)) return [];
+          if (level === undefined || !progress || level >= maximumTrainableLevel(skill)) return [];
           const required = calculateRequiredTrainingPoints({
             talent: usableTalent(context) ?? DEFAULT_TALENT_FOR_RELATIVE_COMPARISON,
             age: context.player.age, skill: toTrainingDomainSkill(skill), targetSkillLevel: level + 1
@@ -205,6 +197,13 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
   const steps: TrainingPathStep[] = [];
   const milestones: DevelopmentMilestone[] = [];
   const maximumTrajectoryWeeks = resolveDevelopmentTrajectoryHorizonWeeks(context.player.age);
+  const pending = followSharedSessions({
+    context,
+    state,
+    steps,
+    milestones,
+    maximumTrajectoryWeeks
+  });
   let stoppedByHorizon = false;
 
   while (state.stepsCompleted < MAX_DEVELOPMENT_PATH_STEPS) {
@@ -221,7 +220,9 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
       break;
     }
 
-    const residualChanges: NonNullable<TrainingPathStep["residualChanges"]> = [];
+    const residualChanges = pending.changes.splice(0);
+    const pendingWeeks = pending.weeks;
+    pending.weeks = 0;
     const skillLevelBefore = { ...state.skills };
     const skillProgressBefore = { ...state.skillProgress };
     let simulatedWeeks = candidate.estimatedWeeks;
@@ -234,31 +235,21 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
           context.formationFromAge && age + 1e-9 >= context.formationFromAge.age
             ? context.formationFromAge.weeklyPoints
             : candidate.expectedWeeklyTrainingPoints;
-        for (const skill of RESIDUAL_TRAINING_SKILLS) {
-          if (skill === "keeper" && context.player.formation !== "GK") continue;
-          const level = state.skills[skill];
-          if (level === undefined) continue;
-          const maxLevel = skill === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL;
-          if (level >= maxLevel) continue;
-          const points = skill === candidate.skill
-            ? directWeeklyPoints
-            : context.residualTraining.referenceWeeklyPoints * (skill === "stamina" ? RESIDUAL_STAMINA_FACTOR : RESIDUAL_TRAINING_FACTOR);
-          let accumulated = (state.skillProgress?.[skill] ?? 0) + points;
-          let currentLevel = level;
-          while (currentLevel < maxLevel) {
-            const required = calculateRequiredTrainingPoints({
-              talent: usableTalent(context) ?? DEFAULT_TALENT_FOR_RELATIVE_COMPARISON,
-              age, skill: toTrainingDomainSkill(skill), targetSkillLevel: currentLevel + 1
-            }).requiredTrainingPoints;
-            if (accumulated < required) break;
-            accumulated = Math.max(0, accumulated - required);
-            currentLevel += 1;
-            if (skill !== candidate.skill) residualChanges.push({ skill, fromLevel: currentLevel - 1, toLevel: currentLevel, weekOffset: week });
-            if (skill === candidate.skill) break;
-          }
-          state.skills[skill] = currentLevel;
-          state.skillProgress![skill] = accumulated;
-        }
+        const changes = applyTrainingSession({
+          skills: state.skills,
+          progress: state.skillProgress!,
+          directSkill: candidate.skill,
+          directPoints: directWeeklyPoints,
+          residualReferencePoints: context.residualTraining.referenceWeeklyPoints,
+          talent: usableTalent(context) ?? DEFAULT_TALENT_FOR_RELATIVE_COMPARISON,
+          age,
+          allowKeeperResidual: context.player.formation === "GK"
+        });
+        residualChanges.push(
+          ...changes
+            .filter((change) => change.skill !== candidate.skill)
+            .map((change) => ({ ...change, weekOffset: pendingWeeks + week }))
+        );
       }
       if ((state.skills[candidate.skill] ?? 0) < candidate.toLevel) {
         state.skills = skillLevelBefore;
@@ -267,33 +258,18 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
         break;
       }
     }
-    steps.push({
-      order: steps.length + 1,
-      skill: candidate.skill,
-      fromLevel: candidate.fromLevel,
-      toLevel: candidate.toLevel,
-      priority: candidate.targetPriority,
-      estimatedTrainingPoints: candidate.requiredTrainingPoints,
-      developmentValue: candidate.developmentValue,
-      developmentReturnScore: candidate.developmentReturnScore,
-      reason: candidate.reason,
-      ...(context.residualTraining ? { residualChanges, simulatedWeeks } : {})
-    });
-
     state.skills[candidate.skill] = candidate.toLevel;
-    state.accumulatedTrainingPoints += candidate.requiredTrainingPoints;
     state.estimatedElapsedWeeks += simulatedWeeks;
-    state.estimatedAge = context.player.age + state.estimatedElapsedWeeks / DEVELOPMENT_PATH_WEEKS_PER_YEAR;
-    state.stepsCompleted += 1;
-    state.lastSkill = candidate.skill;
-
-    addMilestones({ context, state, milestones, step: steps.length, skill: candidate.skill });
-    for (const change of residualChanges) {
-      const targetSkill = context.target.targetSkills.find((item) => item.skill === change.skill);
-      if (targetSkill && (skillLevelBefore[change.skill] ?? 0) < targetSkill.targetLevel && change.toLevel === targetSkill.targetLevel) {
-        addMilestones({ context, state, milestones, step: steps.length, skill: change.skill });
-      }
-    }
+    recordTrainingStep({
+      context,
+      state,
+      steps,
+      milestones,
+      candidate,
+      skillLevelBefore,
+      residualChanges,
+      simulatedWeeks: pendingWeeks + simulatedWeeks
+    });
   }
 
   const completed = isTargetComplete(context.target, state);
@@ -312,6 +288,128 @@ export function generatePlayerTrainingPath(context: TrainingPathContext): Player
     ...(context.residualTraining ? { residualTraining: context.residualTraining } : {}),
     confidence: pathConfidence(context, completed, steps.length > 0)
   };
+}
+
+/**
+ * Trains the skill the formation shares each week. A step ends when the player gains a target
+ * level, so its skill can come from residual training while the block works on another one.
+ */
+function followSharedSessions(input: {
+  context: TrainingPathContext;
+  state: DevelopmentSimulationState;
+  steps: TrainingPathStep[];
+  milestones: DevelopmentMilestone[];
+  maximumTrajectoryWeeks: number;
+}): { weeks: number; changes: ResidualLevelChange[] } {
+  const { context, state } = input;
+  const pending = { weeks: 0, changes: [] as ResidualLevelChange[] };
+  if (!context.residualTraining || !state.skillProgress) return pending;
+
+  let candidates = generateNextTrainingCandidates(context, state);
+  let skillLevelBefore = { ...state.skills };
+
+  for (const session of context.sharedSessions ?? []) {
+    if (candidates.length === 0 || state.estimatedElapsedWeeks >= input.maximumTrajectoryWeeks) {
+      break;
+    }
+    state.estimatedElapsedWeeks += 1;
+    pending.weeks += 1;
+    const changes = applyTrainingSession({
+      skills: state.skills,
+      progress: state.skillProgress,
+      directSkill: session.skill,
+      directPoints: sharedSessionPoints(context, state, session),
+      residualReferencePoints: context.residualTraining.referenceWeeklyPoints,
+      talent: usableTalent(context) ?? DEFAULT_TALENT_FOR_RELATIVE_COMPARISON,
+      age: session.age,
+      allowKeeperResidual: false
+    }).sort(
+      (left, right) =>
+        Number(right.skill === session.skill) - Number(left.skill === session.skill)
+    );
+    const candidate = changes
+      .map((change) => candidates.find((item) => item.skill === change.skill))
+      .find((item) => item !== undefined);
+    const stepChange = changes.find((change) => change.skill === candidate?.skill);
+    pending.changes.push(
+      ...changes
+        .filter((change) => change !== stepChange)
+        .map((change) => ({ ...change, weekOffset: pending.weeks }))
+    );
+    if (!candidate) continue;
+
+    recordTrainingStep({
+      ...input,
+      candidate,
+      skillLevelBefore,
+      residualChanges: pending.changes.splice(0),
+      simulatedWeeks: pending.weeks
+    });
+    pending.weeks = 0;
+    candidates = generateNextTrainingCandidates(context, state);
+    skillLevelBefore = { ...state.skills };
+  }
+
+  return pending;
+}
+
+function sharedSessionPoints(
+  context: TrainingPathContext,
+  state: DevelopmentSimulationState,
+  session: SharedTrainingSession
+): number {
+  const { formationFromAge, formationContinuation } = context;
+  if (formationFromAge && !session.canTrainAdvanced) {
+    return formationFromAge.weeklyPoints;
+  }
+  return formationContinuation && state.stepsCompleted >= formationContinuation.afterStep
+    ? formationContinuation.weeklyPoints
+    : weeklyTrainingPoints(context);
+}
+
+function recordTrainingStep(input: {
+  context: TrainingPathContext;
+  state: DevelopmentSimulationState;
+  steps: TrainingPathStep[];
+  milestones: DevelopmentMilestone[];
+  candidate: TrainingPathCandidate;
+  skillLevelBefore: DevelopmentSimulationState["skills"];
+  residualChanges: ResidualLevelChange[];
+  simulatedWeeks: number;
+}): void {
+  const { context, state, steps, milestones, candidate, residualChanges } = input;
+  steps.push({
+    order: steps.length + 1,
+    skill: candidate.skill,
+    fromLevel: candidate.fromLevel,
+    toLevel: candidate.toLevel,
+    priority: candidate.targetPriority,
+    estimatedTrainingPoints: candidate.requiredTrainingPoints,
+    developmentValue: candidate.developmentValue,
+    developmentReturnScore: candidate.developmentReturnScore,
+    reason: candidate.reason,
+    ...(context.residualTraining
+      ? { residualChanges, simulatedWeeks: input.simulatedWeeks }
+      : {})
+  });
+
+  state.accumulatedTrainingPoints += candidate.requiredTrainingPoints;
+  state.estimatedAge =
+    context.player.age + state.estimatedElapsedWeeks / DEVELOPMENT_PATH_WEEKS_PER_YEAR;
+  state.stepsCompleted += 1;
+  state.lastSkill = candidate.skill;
+
+  addMilestones({ context, state, milestones, step: steps.length, skill: candidate.skill });
+  for (const change of residualChanges) {
+    const targetSkill = context.target.targetSkills.find((item) => item.skill === change.skill);
+    if (
+      targetSkill &&
+      (input.skillLevelBefore[change.skill] ?? 0) < targetSkill.targetLevel &&
+      change.toLevel === targetSkill.targetLevel
+    ) {
+      addMilestones({ context, state, milestones, step: steps.length, skill: change.skill });
+    }
+  }
 }
 
 export function getNextPlannedTrainingStep(path: PlayerTrainingPath): TrainingPathStep | null {
