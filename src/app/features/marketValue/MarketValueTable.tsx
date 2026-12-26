@@ -7,7 +7,7 @@ import {
   type PlayerMarketValueViewModel
 } from "@/app/view-models/market-value-view-model";
 import { PlayerLink } from "@/components/PlayerLink";
-import { Comparables, ValueRange } from "./MarketValueDetails";
+import { Comparables, ValuationConfidence, ValueRange } from "./MarketValueDetails";
 
 interface MarketValueEntry {
   player: SquadDepthPlayer;
@@ -165,30 +165,46 @@ function MarketValuePlayerRow({
         </td>
         <td className="atlas-training-table__numeric atlas-market-value__group">{source.age}</td>
         <td className="atlas-training-table__numeric">
-          <ValueRange range={player?.marketValue?.calibratedValue} currency={currency} />
+          <div className="atlas-market-value__valuation">
+            <ValueRange range={player?.marketValue?.calibratedValue} currency={currency} />
+            {entry?.value ? (
+              <ValuationConfidence
+                confidence={entry.value.current.confidence}
+                isFormulaOnly={entry.value.current.basedOnFundamentalOnly}
+              />
+            ) : null}
+          </div>
         </td>
         <td className="atlas-training-table__numeric atlas-market-value__group">
           {isPeakEqualToCurrent ? null : (peak?.age ?? "—")}
         </td>
         <td className="atlas-training-table__numeric">
-          {isPeakEqualToCurrent ? (
-            <span className="atlas-market-value__range">-</span>
-          ) : (
-            <ValueRange
-              range={
-                peak?.step === 0
-                  ? player?.marketValue?.calibratedValue
-                  : peak?.range
-                    ? {
-                        low: peak.range.low.value,
-                        expected: peak.value.value,
-                        high: peak.range.high.value
-                      }
-                    : null
-              }
-              currency={currency}
-            />
-          )}
+          <div className="atlas-market-value__valuation">
+            {isPeakEqualToCurrent ? (
+              <span className="atlas-market-value__range">-</span>
+            ) : (
+              <ValueRange
+                range={
+                  peak?.step === 0
+                    ? player?.marketValue?.calibratedValue
+                    : peak?.range
+                      ? {
+                          low: peak.range.low.value,
+                          expected: peak.value.value,
+                          high: peak.range.high.value
+                        }
+                      : null
+                }
+                currency={currency}
+              />
+            )}
+            {peak && !isPeakEqualToCurrent ? (
+              <ValuationConfidence
+                confidence={peak.confidence}
+                isFormulaOnly={peak.basedOnFundamentalOnly ?? true}
+              />
+            ) : null}
+          </div>
         </td>
       </tr>
       {isExpanded ? (
