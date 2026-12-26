@@ -86,9 +86,30 @@ describe("estimateCurrentTrainingProgress", () => {
     expect(progress).toMatchObject({
       skill: "passing"
     });
-    expect(progress?.accumulatedPoints).toBeCloseTo(394.24);
-    expect(
-      Math.ceil((progress?.remainingToNextLevel ?? 0) / (35.2 * talent.value!))
-    ).toBe(2);
+    expect(progress?.accumulatedPoints).toBeCloseTo(200);
+    // A 5.6 talent needs seven full sessions here, and two are already done.
+    expect(Math.ceil((progress?.remainingToNextLevel ?? 0) / 100)).toBe(5);
+  });
+
+  it("needs more remaining training when the reliable talent is slower", () => {
+    const history = createTrainingHistory(PLAYER_ID, [
+      createTrainingWeek(
+        trainingWeek({ gameWeek: 1215, skillsChange: { passing: 1, pace: 0, up: 1, down: 0 } })
+      ),
+      createTrainingWeek(trainingWeek({ gameWeek: 1216, seasonWeek: 2 }))
+    ]);
+    const remainingWith = (value: number) =>
+      estimateCurrentTrainingProgress(
+        history,
+        21,
+        { value, confidence: "high", evidenceCount: 3, evidences: [] },
+        1216
+      );
+
+    const fast = remainingWith(2.5);
+    const slow = remainingWith(5);
+
+    expect(slow!.accumulatedPoints).toBe(fast!.accumulatedPoints);
+    expect(slow!.remainingToNextLevel!).toBeGreaterThan(fast!.remainingToNextLevel! * 1.9);
   });
 });

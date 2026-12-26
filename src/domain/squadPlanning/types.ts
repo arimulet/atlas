@@ -7,7 +7,8 @@ import type {
   PlayerDevelopmentPlan,
   PlayerDevelopmentProjection,
   PlayerDevelopmentTarget,
-  PlayerTrainingPath
+  PlayerTrainingPath,
+  TrainingPathContext
 } from "../playerDevelopment/index.js";
 export type SquadRole = "core" | "developing" | "prospect" | "rotation" | "depth" | "transition";
 
@@ -48,6 +49,8 @@ export interface SquadPlayerContext extends DevelopmentPlayer {
   developmentGap?: PlayerDevelopmentGap | null;
   trainingPath?: PlayerTrainingPath | null;
   projection?: PlayerDevelopmentProjection | null;
+  /** Inputs of the shared blocks, so alternative projections follow the same sessions. */
+  sharedTraining?: Pick<TrainingPathContext, "sharedSessions" | "formationFromAge">;
   /** Distinguishes an explicit plan from an inferred target used only for scoring. */
   hasDevelopmentPlan?: boolean;
   talent?: TalentEstimate | null;

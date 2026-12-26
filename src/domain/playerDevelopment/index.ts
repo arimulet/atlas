@@ -27,6 +27,8 @@ export * from "./projection-types.js";
 export * from "./projection.js";
 export * from "./trajectory-horizon.js";
 export * from "./residual-training.js";
+export * from "./talent-scale.js";
+export { toTrainingDomainSkill } from "./weekly-training.js";
 
 const FORMATION_PROFILE_AFFINITY: Readonly<
   Record<Formation, Partial<Record<DevelopmentProfile, number>>>

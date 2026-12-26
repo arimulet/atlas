@@ -28,6 +28,7 @@ export * from "./snapshotComparison.js";
 export * from "./training/index.js";
 export * from "./sokker/calendar.js";
 export * from "./playerDevelopment/index.js";
+export * from "./sharedTraining/index.js";
 export * from "./squadPlanning/index.js";
 export * from "./playerMarketValue/index.js";
 export * from "./youthDecisionEngine/index.js";

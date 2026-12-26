@@ -114,7 +114,7 @@ describe("saved development objectives in squad assessment", () => {
   });
 
   it("builds projections only for the requested player", async () => {
-    vi.spyOn(MongoPlayerRepository.prototype, "findDevelopmentOverride").mockResolvedValue(null);
+    vi.spyOn(MongoPlayerRepository.prototype, "listDevelopmentOverrides").mockResolvedValue([]);
     vi.spyOn(MongoPlayerRepository.prototype, "findSquadRole").mockResolvedValue(null);
     vi.spyOn(MongoCountryRepository.prototype, "getAll").mockResolvedValue([]);
     const snapshot = {
