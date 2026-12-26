@@ -774,13 +774,8 @@ function isWithinAgeAndSeasonWeekWindow(
     const targetTotalWeeks = Math.floor(targetAge) * WEEKS_PER_SOKKER_SEASON + targetSeasonWeek;
     const comparableTotalWeeks =
       Math.floor(comparableAge) * WEEKS_PER_SOKKER_SEASON + comparableSeasonWeek;
-    // The window looks back: the target's season week and the ones before it, in any season.
-    const weeksBehindTarget = targetTotalWeeks - comparableTotalWeeks;
-    const ageToleranceWeeks = maxAgeDiff * WEEKS_PER_SOKKER_SEASON;
-    return (
-      weeksBehindTarget >= -ageToleranceWeeks &&
-      weeksBehindTarget <= ageToleranceWeeks + maxWeekDiff
-    );
+    const effectiveMaxWeekDiff = maxAgeDiff * WEEKS_PER_SOKKER_SEASON + maxWeekDiff;
+    return Math.abs(comparableTotalWeeks - targetTotalWeeks) <= effectiveMaxWeekDiff;
   }
   return Math.abs(Math.floor(targetAge) - Math.floor(comparableAge)) <= maxAgeDiff;
 }
