@@ -929,3 +929,30 @@ describe("financial strategy position", () => {
     expect(JSON.stringify(first)).not.toMatch(/Infinity|NaN/);
   });
 });
+
+describe("club minimum reserve", () => {
+  const positionWith = (minimumCashReserve: number | null) =>
+    buildClubFinancialPosition(
+      baseContext({
+        club: { budget: 6_000_000, currency: "u$s", minimumCashReserve },
+        players: [{ playerId: 1, wage: 100_000, squadRole: "core" }],
+        trainers: []
+      })
+    );
+
+  it("protects the club floor when payroll asks for less", () => {
+    const position = positionWith(4_000_000);
+    const reserve = calculateFinancialReserve(position);
+
+    expect(reserve.minimumCashReserve).toBe(4_000_000);
+    expect(reserve.reserveBasis.cashFloorApplied).toBe(true);
+    expect(calculateSpendableCash(position.cash, reserve).availableCash).toBe(2_000_000);
+  });
+
+  it("keeps the payroll reserve when there is no floor", () => {
+    const reserve = calculateFinancialReserve(positionWith(null));
+
+    expect(reserve.minimumCashReserve).toBeLessThan(4_000_000);
+    expect(reserve.reserveBasis.cashFloorApplied).toBe(false);
+  });
+});
