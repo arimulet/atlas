@@ -733,6 +733,10 @@
     white-space: nowrap;
   }
 
+  .atlas-youth-player-indicator.is-new {
+    color: var(--semantic-success-text);
+  }
+
   .atlas-youth-player-indicator.is-promotion,
   .atlas-youth-player-indicator.is-promoted {
     color: var(--semantic-info-text);

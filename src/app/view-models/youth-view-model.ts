@@ -26,6 +26,7 @@ export interface YouthPlayerRow {
   levelPops: number | null;
   talent: number | null;
   weeksLeft: number | null;
+  isNew: boolean;
   progress: number | null;
   attentions: YouthPlayerAttention[];
   promotion: YouthPromotionLabel | null;
@@ -81,6 +82,7 @@ export function createYouthPlayerRows(planning: RealYouthAcademyPlanning | null)
     levelPops: player.levelPops,
     talent: player.talent,
     weeksLeft: player.weeksRemaining,
+    isNew: player.weeksInAcademy === 1,
     progress: null,
     attentions: youthAttentionForPlayer(player),
     promotion: youthPromotionForPlayer(player),
