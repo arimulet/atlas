@@ -117,6 +117,30 @@ describe("Development Projection & Timeline", () => {
     });
   });
 
+  it("counts a pending snapshot week as the first shared session", () => {
+    const path = oneStepPath();
+    const projection = projectDevelopment(
+      projectionContext([{ skill: "defender", targetLevel: 13, priority: "primary" }], {
+        path: { ...path, steps: [{ ...path.steps[0]!, simulatedWeeks: 2 }] },
+        currentGameWeek: 1224,
+        currentDate: new Date("2026-12-26"),
+        sharedTrainingCalendar: {
+          lastTrainedGameWeek: 1223,
+          lastTrainedDate: new Date("2026-12-24")
+        }
+      })
+    );
+
+    expect(projection.generatedAtGameWeek).toBe(1224);
+    expect(projection.steps[0]).toMatchObject({
+      estimatedWeeks: 2,
+      cumulativeWeeks: 2,
+      estimatedGameWeek: 1225,
+      estimatedDate: new Date("2027-01-07")
+    });
+    expect(projection.completion.estimatedGameWeek).toBe(1225);
+  });
+
   it("projects multiple steps with continuous cumulative time", () => {
     const projection = projectDevelopment(
       projectionContext([

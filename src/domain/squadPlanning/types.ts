@@ -2,6 +2,7 @@ import type { Confidence, SkillKey } from "../types.js";
 import type { TalentEstimate, TrainingHistory, TrainingKind } from "../training/types.js";
 import type {
   DevelopmentProfile,
+  DevelopmentTrainingCalendar,
   DevelopmentPlayer,
   PlayerDevelopmentGap,
   PlayerDevelopmentPlan,
@@ -50,7 +51,9 @@ export interface SquadPlayerContext extends DevelopmentPlayer {
   trainingPath?: PlayerTrainingPath | null;
   projection?: PlayerDevelopmentProjection | null;
   /** Inputs of the shared blocks, so alternative projections follow the same sessions. */
-  sharedTraining?: Pick<TrainingPathContext, "sharedSessions" | "formationFromAge">;
+  sharedTraining?: Pick<TrainingPathContext, "sharedSessions" | "formationFromAge"> & {
+    calendar?: DevelopmentTrainingCalendar;
+  };
   /** Distinguishes an explicit plan from an inferred target used only for scoring. */
   hasDevelopmentPlan?: boolean;
   talent?: TalentEstimate | null;

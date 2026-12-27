@@ -37,6 +37,7 @@ import {
   normalizeSeasonWeek,
   resolveTransferGameWeek,
   type DevelopmentCurrentSkillProgress,
+  type DevelopmentTrainingCalendar,
   type DevelopmentPlayer,
   type PlayerDevelopmentTargetOverride,
   type SquadPlayerContext,
@@ -595,6 +596,7 @@ function buildPlayerContext(
     playerSharedTraining && playerSharedTraining.sessions.length > 0
       ? {
           sharedSessions: playerSharedTraining.sessions,
+          calendar: playerSharedTraining.calendar,
           ...(playerSharedTraining.formationFromAge === null
             ? {}
             : {
@@ -633,7 +635,8 @@ function buildPlayerContext(
     isAdvancedTraining: player.training.advanced,
     currentTrainingProgress,
     currentGameWeek,
-    currentDate
+    currentDate,
+    sharedTrainingCalendar: sharedTraining?.calendar
   });
 
   return {
@@ -976,6 +979,7 @@ function createScenarioProjection(
       path,
       currentGameWeek: context.projection.generatedAtGameWeek,
       currentDate: context.projection.generatedAtDate,
+      sharedTrainingCalendar: context.sharedTraining?.calendar,
       talent,
       expectedWeeklyTrainingPoints,
       trainingAssumptions: {
@@ -1115,6 +1119,7 @@ function buildProjection(input: {
   latestTraining: TrainingHistory["weeks"][number] | undefined;
   isAdvancedTraining: boolean;
   currentTrainingProgress: DevelopmentCurrentSkillProgress | undefined;
+  sharedTrainingCalendar?: DevelopmentTrainingCalendar;
   currentGameWeek: number | null;
   currentDate: Date;
 }) {
@@ -1142,6 +1147,7 @@ function buildProjection(input: {
       currentDate: input.currentDate,
       talent: input.talent,
       currentTrainingProgress: input.currentTrainingProgress,
+      sharedTrainingCalendar: input.sharedTrainingCalendar,
       expectedWeeklyTrainingPoints,
       trainingAssumptions: {
         trainingKind,

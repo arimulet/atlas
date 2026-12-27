@@ -34,12 +34,18 @@ export type DevelopmentProjectionWarning =
 
 export type DevelopmentProjectionStatus = "projected" | "partial" | "unavailable";
 
+export interface DevelopmentTrainingCalendar {
+  lastTrainedGameWeek: number;
+  lastTrainedDate: Date;
+}
+
 export interface DevelopmentProjectionContext {
   player: TrainingPathPlayer;
   target: PlayerDevelopmentTarget;
   path: PlayerTrainingPath;
   currentGameWeek: number;
   currentDate: Date;
+  sharedTrainingCalendar?: DevelopmentTrainingCalendar;
   talent?: TalentEstimate | null;
   trainingAssumptions?: DevelopmentTrainingAssumptions;
   currentTrainingProgress?: DevelopmentCurrentSkillProgress;
