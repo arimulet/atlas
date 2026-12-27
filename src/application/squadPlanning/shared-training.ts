@@ -10,6 +10,7 @@ import {
   toTalentCostFactor,
   WEEKS_PER_SOKKER_SEASON,
   type DevelopmentProfile,
+  type DevelopmentTrainingCalendar,
   type SharedTrainingInput,
   type SharedTrainingPlayerInput,
   type SharedTrainingSession,
@@ -29,6 +30,7 @@ let lastPlan: { signature: string; sessions: ReturnType<typeof planSharedTrainin
 
 export interface PlayerSharedTraining {
   sessions: readonly SharedTrainingSession[];
+  calendar?: DevelopmentTrainingCalendar;
   /** Age on the path scale when advanced training stops. Null if the player is already older. */
   formationFromAge: number | null;
 }
@@ -41,7 +43,11 @@ export function planSquadSharedTraining(input: {
   snapshotGameWeek: number | null;
 }): Map<number, PlayerSharedTraining> {
   if (input.snapshotGameWeek === null) return new Map();
-  const lastTrainedGameWeek = findLastTrainedGameWeek(input.histories, input.snapshotGameWeek);
+  const lastTraining = findLastTraining(input.histories, input.snapshotGameWeek);
+  const lastTrainedGameWeek = lastTraining?.week ?? input.snapshotGameWeek;
+  const calendar = lastTraining
+    ? { lastTrainedGameWeek, lastTrainedDate: lastTraining.date }
+    : undefined;
   // The snapshot can already show the age of a season that has not trained yet.
   const seasonsSinceTraining =
     getSokkerSeason(input.snapshotGameWeek) - getSokkerSeason(lastTrainedGameWeek);
@@ -64,6 +70,7 @@ export function planSquadSharedTraining(input: {
         player.playerId,
         {
           sessions: sessions.get(player.playerId) ?? [],
+          calendar,
           formationFromAge:
             weeksUntilCutoff >= 0
               ? player.age + seasonsSinceTraining + weeksUntilCutoff / WEEKS_PER_SOKKER_SEASON
@@ -91,17 +98,19 @@ export function formationForTrainingPosition(position: number): "GK" | TrainingB
 }
 
 /** The current week can be in the snapshot before its training report exists. */
-function findLastTrainedGameWeek(
+function findLastTraining(
   histories: ReadonlyMap<number, TrainingHistory>,
   snapshotGameWeek: number
-): number {
-  const trainedWeeks = [...histories.values()]
+): TrainingHistory["weeks"][number] | undefined {
+  return [...histories.values()]
     .flatMap((history) => history.weeks)
     .filter(
       (week) => week.week <= snapshotGameWeek && week.kind !== "missing" && week.intensity > 0
     )
-    .map((week) => week.week);
-  return trainedWeeks.length === 0 ? snapshotGameWeek : Math.max(...trainedWeeks);
+    .reduce<TrainingHistory["weeks"][number] | undefined>(
+      (latest, week) => (!latest || week.week > latest.week ? week : latest),
+      undefined
+    );
 }
 
 function toSharedPlayer(
