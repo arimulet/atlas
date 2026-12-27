@@ -87,6 +87,19 @@ describe("clean pop to pop talent evidence", () => {
     });
   });
 
+  it("normalizes each session by its own age cost when estimating talent", () => {
+    const baseline = detectTalentEvidence(
+      historyWithPaceCycle({ 1201: { age: 16 }, 1202: { age: 16 }, 1203: { age: 16 } })
+    )[0]!;
+    const older = detectTalentEvidence(
+      historyWithPaceCycle({ 1201: { age: 16 }, 1202: { age: 17 }, 1203: { age: 18 } })
+    )[0]!;
+
+    expect(older.estimatedTalent / baseline.estimatedTalent).toBeCloseTo(
+      (1 + 1 / 1.094 + 1 / 1.094 ** 2) / 3
+    );
+  });
+
   it("does not use the first observed pop as complete evidence", () => {
     const history = createTrainingHistory(
       PLAYER_ID,

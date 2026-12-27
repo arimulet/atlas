@@ -753,15 +753,16 @@ function buildTalentEvidence(
     (total, week) => total + week.trainingPoints,
     0
   );
-  const ageWeightedTrainingPoints = trainingWeeks.reduce(
-    (total, week) => total + week.trainingPoints * calculateAgeTrainingCostFactor(week.playerAge),
+  // Convert every session to base-age points before estimating the cost multiplier.
+  const ageAdjustedTrainingPoints = trainingWeeks.reduce(
+    (total, week) => total + week.trainingPoints / calculateAgeTrainingCostFactor(week.playerAge),
     0
   );
   const skillCost = calculateSkillTrainingCostFactor({
     skill,
     targetSkillLevel: finalPop.change.after
   });
-  const estimatedTalent = ageWeightedTrainingPoints / (skillCost.costFactor * BASE_TRAINING_POINTS);
+  const estimatedTalent = ageAdjustedTrainingPoints / (skillCost.costFactor * BASE_TRAINING_POINTS);
 
   return {
     playerId,

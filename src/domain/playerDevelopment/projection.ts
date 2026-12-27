@@ -157,8 +157,12 @@ export function projectDevelopment(
       }
 
       const cumulativeWeeks = nextCumulativeWeeks;
-      const estimatedDate = addWeeks(context.currentDate, cumulativeWeeks);
-      const estimatedGameWeek = gameWeekAt(context.currentGameWeek, cumulativeWeeks);
+      const calendar = context.sharedTrainingCalendar;
+      const estimatedDate = addWeeks(calendar?.lastTrainedDate ?? context.currentDate, cumulativeWeeks);
+      const estimatedGameWeek = gameWeekAt(
+        calendar?.lastTrainedGameWeek ?? context.currentGameWeek,
+        cumulativeWeeks
+      );
       const estimatedAge = projectAge(context, estimatedDate, cumulativeWeeks);
       let confidence = calculateStepConfidence({
         context,
