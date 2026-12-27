@@ -196,7 +196,7 @@ function TrainingAlignment({ plan }: { plan: DevelopmentPlanViewModel }) {
   return (
     <div className="atlas-player-development-plan__alignment is-mismatch" role="note">
       <strong>Training mismatch</strong>
-      <span>Development Plan recommends: {skillLabel(alignment.plannedSkill!)}</span>
+      <span>Development Plan recommends: {skillLabel(alignment.recommendedSkill!)}</span>
       <span>Current training: {skillLabel(alignment.currentSkill!)}</span>
     </div>
   );
