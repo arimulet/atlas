@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateRequiredTrainingPoints } from "../../training/index.js";
 import { calculateProjectedWeeklyTrainingPoints } from "../residual-training.js";
 import {
+  calculateTalentPotentialFactor,
   NEUTRAL_HISTORICAL_TALENT,
   resolveProjectionTalent,
   toTalentCostFactor
@@ -48,5 +49,29 @@ describe("talent scale", () => {
       confidence: "low",
       evidenceCount: 0
     });
+  });
+
+  it("raises potential for fast talent and lowers it for slow talent, up to 25%", () => {
+    const factor = (value: number, confidence: "low" | "medium" | "high" = "high") =>
+      calculateTalentPotentialFactor({ value, confidence, evidenceCount: 3, evidences: [] });
+
+    expect(factor(NEUTRAL_HISTORICAL_TALENT)).toBe(1);
+    expect(factor(2.6)).toBeGreaterThan(1);
+    expect(factor(3.2)).toBeLessThan(1);
+    expect(factor(1)).toBe(1.25);
+    expect(factor(8)).toBe(0.75);
+  });
+
+  it("counts a missing or unreliable talent as Normal", () => {
+    expect(calculateTalentPotentialFactor(null)).toBe(1);
+    expect(calculateTalentPotentialFactor(undefined)).toBe(1);
+    expect(
+      calculateTalentPotentialFactor({
+        value: 5,
+        confidence: "low",
+        evidenceCount: 1,
+        evidences: []
+      })
+    ).toBe(1);
   });
 });
