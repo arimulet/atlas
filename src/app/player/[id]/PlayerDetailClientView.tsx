@@ -63,6 +63,8 @@ export function PlayerDetailClientView({
   const clubId = activeClub?.id ?? (activeClub?.clubId ? String(activeClub.clubId) : null);
   const [playerDevelopment, setPlayerDevelopment] = useState<PlayerDevelopment | null>(null);
   const [playerRole, setPlayerRole] = useState<IndividualPlayerDevelopment["role"]>(null);
+  const [trainingRecommendation, setTrainingRecommendation] =
+    useState<IndividualPlayerDevelopment["trainingRecommendation"]>(null);
   const [potential, setPotential] = useState<IndividualSquadPlanning["potential"]>(null);
   const [squadPlanning, setSquadPlanning] = useState<
     Pick<SquadPlanningBundle, "assessment"> | null
@@ -92,6 +94,7 @@ export function PlayerDetailClientView({
         if (!isCurrentLoad()) return;
         setPlayerDevelopment(result.development);
         setPlayerRole(result.role);
+        setTrainingRecommendation(result.trainingRecommendation);
         setTraining((current) => ({
           snapshotId: result.development.observed.latestSnapshotId,
           snapshotDate: result.development.observed.latestSnapshotDate,
@@ -104,6 +107,7 @@ export function PlayerDetailClientView({
       .catch(() => {
         if (!isCurrentLoad()) return;
         setPlayerDevelopment(null);
+        setTrainingRecommendation(null);
         setTraining(null);
         setTrainingStatus("error");
       });
@@ -157,6 +161,7 @@ export function PlayerDetailClientView({
       setTrainingDiagnostic(null);
       setSquadPlanning(null);
       setPlayerRole(null);
+      setTrainingRecommendation(null);
       setPotential(null);
       setTrainingStatus("idle");
       setIsPlanningLoading(false);
@@ -262,6 +267,7 @@ export function PlayerDetailClientView({
         playerId={id}
         squadPlanning={squadPlanning}
         playerRole={playerRole}
+        trainingRecommendation={trainingRecommendation}
         potential={potential}
         isPlanningLoading={isPlanningLoading}
         isHistoryLoading={isHistoryLoading}

@@ -6,6 +6,8 @@ import { formatNumber } from "@/app/formatters";
 import { sokkerPlayerUrl } from "@/app/sokker-links";
 import { BrowserTitle } from "@/components/BrowserTitle";
 import { CountryNameFlag } from "@/components/CountryNameFlag";
+import { recommendationLabel } from "@/components/Training/training-intelligence-view-model";
+import { TrainingRecommendationIndicator } from "@/components/Training/TrainingPlayerTables";
 import { DiagnosticNotifications } from "@/components/Header/DiagnosticNotifications";
 import {
   createPlayerDetailViewModel,
@@ -28,6 +30,7 @@ export function PlayerDetail({
   isPlanningLoading = false,
   isHistoryLoading = false,
   playerRole,
+  trainingRecommendation,
   potential,
   currency,
   onBackToSquad,
@@ -78,6 +81,7 @@ export function PlayerDetail({
       isHistoryLoading={isHistoryLoading}
       potential={potential}
       training={training}
+      trainingRecommendation={trainingRecommendation}
       onBack={onBack}
       onTargetUpdated={onTargetUpdated}
     />
@@ -91,6 +95,7 @@ interface PlayerDetailContentProps {
   clubId: string | null;
   player: PlayerDetailViewModel;
   training: PlayerDetailProps["training"];
+  trainingRecommendation?: PlayerDetailProps["trainingRecommendation"];
   onBack: PlayerDetailProps["onBack"];
   onTargetUpdated?: PlayerDetailProps["onTargetUpdated"];
 }
@@ -102,13 +107,25 @@ function PlayerDetailContent({
   clubId,
   player: viewModel,
   training,
+  trainingRecommendation,
   onBack,
   onTargetUpdated
 }: PlayerDetailContentProps) {
+  // The squad table uses the current assignment, which can differ from the last training report.
+  const isAdvancedTraining =
+    training?.players.find((item) => String(item.playerId) === viewModel.training.playerId)
+      ?.training.advanced ?? false;
+
   return (
     <div className="atlas-player-detail">
       <BrowserTitle pageName={viewModel.player.name} />
-      <PlayerHeader diagnostics={viewModel.diagnostics} player={viewModel.player} onBack={onBack} />
+      <PlayerHeader
+        diagnostics={viewModel.diagnostics}
+        player={viewModel.player}
+        isAdvancedTraining={isAdvancedTraining}
+        trainingRecommendation={trainingRecommendation}
+        onBack={onBack}
+      />
       <PlayerPersonalInfoPanel player={viewModel.player} training={viewModel.training} planningRole={viewModel.planningRole} lifecycle={viewModel.lifecycle} />
       <div className="atlas-player-detail__summary-grid">
         <SkillsPanel skills={viewModel.skills} />
@@ -220,10 +237,18 @@ class DevelopmentPlanBoundary extends Component<
 interface PlayerHeaderProps {
   diagnostics: PlayerDetailViewModel["diagnostics"];
   player: PlayerDetailViewModel["player"];
+  isAdvancedTraining: boolean;
+  trainingRecommendation?: PlayerDetailProps["trainingRecommendation"];
   onBack: () => void;
 }
 
-function PlayerHeader({ diagnostics, onBack, player }: PlayerHeaderProps) {
+function PlayerHeader({
+  diagnostics,
+  onBack,
+  player,
+  isAdvancedTraining,
+  trainingRecommendation
+}: PlayerHeaderProps) {
   const externalUrl = sokkerPlayerUrl(player.id);
 
   return (
@@ -237,6 +262,12 @@ function PlayerHeader({ diagnostics, onBack, player }: PlayerHeaderProps) {
       <h1>
         {player.countryName ? <CountryNameFlag countryName={player.countryName} /> : null}
         <span>{player.name}</span>
+        <TrainingRecommendationIndicator
+          kind={isAdvancedTraining ? "advanced" : "formation"}
+          recommendation={
+            trainingRecommendation ? recommendationLabel(trainingRecommendation) : undefined
+          }
+        />
         <a
           className="atlas-player-header__external-link"
           href={externalUrl}

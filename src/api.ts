@@ -47,6 +47,7 @@ export interface IndividualPlayerDevelopment {
   development: PlayerDevelopment;
   player: TrainingPageData["players"][number] | null;
   role: { role: SquadRole; lifecycle: PlayerLifecycleStage } | null;
+  trainingRecommendation: WeeklyTrainingIntelligence["recommendations"][number] | null;
 }
 
 export interface IndividualSquadPlanning {

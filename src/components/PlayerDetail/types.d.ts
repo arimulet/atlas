@@ -13,6 +13,7 @@ export interface PlayerDetailProps {
   isPlanningLoading?: boolean;
   isHistoryLoading?: boolean;
   playerRole?: IndividualPlayerDevelopment["role"];
+  trainingRecommendation?: IndividualPlayerDevelopment["trainingRecommendation"];
   potential?: IndividualSquadPlanning["potential"];
   currency: string | null;
   onBack: () => void;

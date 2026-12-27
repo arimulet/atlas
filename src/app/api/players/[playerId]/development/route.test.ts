@@ -5,14 +5,16 @@ const mocks = vi.hoisted(() => ({
   getIndividualPlayerDevelopment: vi.fn(),
   getPlayerTrainingData: vi.fn(),
   getPlayerTrainingHistory: vi.fn(),
-  getPlayerPlanningRole: vi.fn()
+  getPlayerPlanningRole: vi.fn(),
+  getPlayerTrainingRecommendation: vi.fn()
 }));
 
 vi.mock("@atlas/application", () => ({
   getIndividualPlayerDevelopment: mocks.getIndividualPlayerDevelopment,
   getPlayerTrainingData: mocks.getPlayerTrainingData,
   getPlayerTrainingHistory: mocks.getPlayerTrainingHistory,
-  getPlayerPlanningRole: mocks.getPlayerPlanningRole
+  getPlayerPlanningRole: mocks.getPlayerPlanningRole,
+  getPlayerTrainingRecommendation: mocks.getPlayerTrainingRecommendation
 }));
 vi.mock("@/lib/api-helper", () => ({
   getEffectiveClubId: mocks.getEffectiveClubId,
@@ -29,6 +31,7 @@ describe("individual player endpoints", () => {
     mocks.getEffectiveClubId.mockResolvedValue("club");
     mocks.getIndividualPlayerDevelopment.mockResolvedValue({ observed: { players: [{ playerId: 42 }] } });
     mocks.getPlayerPlanningRole.mockResolvedValue({ role: "core", lifecycle: "prime" });
+    mocks.getPlayerTrainingRecommendation.mockResolvedValue({ playerId: 42, status: "continue" });
     mocks.getPlayerTrainingData.mockResolvedValue({
       players: [{ playerId: 42 }],
       history: [{ kind: "advanced", intensity: 100, gameWeek: 10 }, { kind: "missing", intensity: 0, gameWeek: 11 }]
@@ -43,6 +46,8 @@ describe("individual player endpoints", () => {
     expect(body.role).toEqual({ role: "core", lifecycle: "prime" });
     expect(body.player.latestReport.gameWeek).toBe(10);
     expect(mocks.getPlayerPlanningRole).toHaveBeenCalledWith("club", 42);
+    expect(body.trainingRecommendation).toEqual({ playerId: 42, status: "continue" });
+    expect(mocks.getPlayerTrainingRecommendation).toHaveBeenCalledWith("club", 42);
     expect(body).not.toHaveProperty("history");
   });
 
