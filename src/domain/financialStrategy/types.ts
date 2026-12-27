@@ -12,6 +12,8 @@ export type FinancialPositionStatus = "strong" | "healthy" | "watch" | "strained
 export interface FinancialClubInput {
   budget: number | null;
   currency?: string | null;
+  /** Cash floor the club never invests below, in the club currency. */
+  minimumCashReserve?: number | null;
 }
 
 export interface FinancialPlayerInput {
@@ -121,6 +123,7 @@ export type FinancialPositionStrength =
 
 export interface ClubFinancialPosition {
   cash: number | null;
+  minimumCashReserve?: number | null;
   squadAssetValue: SquadAssetAssessment;
   knownPayroll: KnownPayrollAssessment;
   knownCapital: {

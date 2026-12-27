@@ -75,6 +75,7 @@ export function buildClubFinancialPosition(
 
   return {
     cash,
+    minimumCashReserve: context.club.minimumCashReserve ?? null,
     squadAssetValue: squadAssets,
     knownPayroll: payroll,
     knownCapital: {
