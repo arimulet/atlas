@@ -404,6 +404,38 @@ export async function getPlayerTrainingData(clubId: ClubId, playerId: number, in
   };
 }
 
+/** Returns the recommendation that the squad table shows for one player. */
+export async function getPlayerTrainingRecommendation(
+  clubId: ClubId,
+  playerId: number
+): Promise<PlayerTrainingRecommendation | null> {
+  const club = await clubRepository.findById(clubId.toString());
+  if (!club) throw new Error(`Club not found: ${clubId}`);
+  const [snapshots, clubReports, persistedPlayer] = await Promise.all([
+    snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 1),
+    trainingWeekRepository.listByClub(club.clubId),
+    playerRepository.findByPlayerId({ clubId: club.clubId, playerId })
+  ]);
+  // The squad table only uses the latest week of the club, so older player reports do not count.
+  const gameWeek = clubReports.at(-1)?.gameWeek;
+  const reports = clubReports.filter((report) => report.playerId === playerId);
+  if (!reports.some((report) => report.gameWeek === gameWeek)) return null;
+
+  try {
+    const [recommendation] = buildTrainingRecommendationsFromLoadedData(
+      reports,
+      snapshots,
+      persistedPlayer ? [persistedPlayer] : [],
+      gameWeek,
+      club.training
+    );
+    return recommendation ?? null;
+  } catch (error) {
+    console.error("Failed to calculate player training recommendation", error);
+    return null;
+  }
+}
+
 export function buildWeeklyTrainingReportFromLoadedData(
   reports: PersistedPlayerTrainingWeek[],
   gameWeek?: number
