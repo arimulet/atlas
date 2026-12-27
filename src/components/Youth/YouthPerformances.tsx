@@ -48,6 +48,14 @@ const EditableObservationCell = ({
   );
 };
 
+function NewBadge() {
+  return (
+    <span className="atlas-youth-player-indicator is-new" title="Joined the academy this week">
+      New
+    </span>
+  );
+}
+
 export function YouthPerformances({ clubId, data, loading }: YouthPerformancesProps) {
   if (!data) {
     return loading ? <p className="atlas-youth-panel__message is-info">Loading performances...</p> : null;
@@ -158,6 +166,7 @@ export function YouthPerformances({ clubId, data, loading }: YouthPerformancesPr
                         <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                           {p.player.countryName ? <CountryNameFlag countryName={p.player.countryName} /> : null}
                           <span>{p.player.name}</span>
+                          {p.player.weeksInAcademy === 1 ? <NewBadge /> : null}
                         </span>{" "}
                         <span style={{ fontWeight: "normal", color: "var(--color-text-secondary, #888)", fontSize: "0.9em" }}>({p.player.age}yo, {p.player.weeksRemaining ?? "-"}w)</span>
                       </th>
@@ -236,6 +245,7 @@ export function YouthPerformances({ clubId, data, loading }: YouthPerformancesPr
                         <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                           {p.player.countryName ? <CountryNameFlag countryName={p.player.countryName} /> : null}
                           <span>{p.player.name}</span>
+                          {p.player.weeksInAcademy === 1 ? <NewBadge /> : null}
                         </span>{" "}
                         <span style={{ fontWeight: "normal", color: "var(--color-text-secondary, #888)", fontSize: "0.9em" }}>({p.player.age}yo, {p.player.weeksRemaining ?? "-"}w)</span>
                       </th>

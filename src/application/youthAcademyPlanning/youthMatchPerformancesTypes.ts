@@ -10,7 +10,7 @@ export interface YouthMatchPerformancesDto {
 }
 
 export interface YouthPerformancesResponse extends YouthMatchPerformancesDto {
-  academyPlayers: Array<Pick<import("./types.js").RealYouthAcademyPlayerPlan, "id" | "playerId" | "name" | "countryName" | "age" | "weeksRemaining" | "skill" | "formation" | "observations" | "status">>;
+  academyPlayers: Array<Pick<import("./types.js").RealYouthAcademyPlayerPlan, "id" | "playerId" | "name" | "countryName" | "age" | "weeksRemaining" | "weeksInAcademy" | "skill" | "formation" | "observations" | "status">>;
 }
 
 export interface YouthPlayerMatchPerformanceDto {
