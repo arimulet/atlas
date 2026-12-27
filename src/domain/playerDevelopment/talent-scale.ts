@@ -30,3 +30,19 @@ export function resolveProjectionTalent(talent: TalentEstimate | null): TalentEs
     evidences: talent?.evidences ?? []
   };
 }
+
+const MIN_TALENT_POTENTIAL_FACTOR = 0.75;
+const MAX_TALENT_POTENTIAL_FACTOR = 1.25;
+
+/**
+ * How much talent moves the development potential. Normal is 1; a lower historical talent trains
+ * faster and raises it. Without a reliable estimate the player counts as Normal.
+ */
+export function calculateTalentPotentialFactor(talent: TalentEstimate | null | undefined): number {
+  const { value } = resolveProjectionTalent(talent ?? null);
+  if (value === null || !Number.isFinite(value) || value <= 0) return 1;
+  return Math.min(
+    Math.max(1 / toTalentCostFactor(value), MIN_TALENT_POTENTIAL_FACTOR),
+    MAX_TALENT_POTENTIAL_FACTOR
+  );
+}

@@ -8,6 +8,7 @@ import {
 } from "../training/index.js";
 import {
   buildIdealDevelopmentTarget,
+  calculateTalentPotentialFactor,
   DEVELOPMENT_PRIORITY_WEIGHTS,
   DEVELOPMENT_PROFILES,
   evaluateDevelopmentProfiles,
@@ -374,7 +375,7 @@ function calculateDevelopmentPotential(input: {
 
   const remainingRatio = remainingWeight / targetWeight;
   const ageFactor = input.validAge === null ? 1 : agePotentialFactor(input.validAge);
-  const talentFactor = talentPotentialFactor(input.talent);
+  const talentFactor = calculateTalentPotentialFactor(input.talent);
   const coherenceFactor =
     input.profileCoherenceScore === null ? 1 : 0.85 + input.profileCoherenceScore * 0.15;
   return roundScore(remainingRatio * ageFactor * talentFactor * coherenceFactor);
@@ -382,15 +383,6 @@ function calculateDevelopmentPotential(input: {
 
 function agePotentialFactor(age: number): number {
   return clamp(1 / Math.sqrt(Math.max(calculateAgeTrainingCostFactor(age), 1)), 0.25, 1);
-}
-
-function talentPotentialFactor(talent: TalentEstimate | null | undefined): number {
-  if (!talent || talent.value === null || !Number.isFinite(talent.value)) return 1;
-
-  const confidenceWeight =
-    talent.confidence === "high" ? 1 : talent.confidence === "medium" ? 0.5 : 0.15;
-  const signal = clamp((talent.value - 0.9) / 0.6, -1, 1);
-  return clamp(1 + signal * 0.2 * confidenceWeight, 0.85, 1.15);
 }
 
 function calculateProspectScore(input: {
