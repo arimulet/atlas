@@ -63,6 +63,8 @@ export interface MarketComparable {
   outlier?: ComparableMarketOutlier;
 }
 
+export type LowConfidenceReason = "no_sales" | "few_sales" | "dispersed_prices";
+
 export interface ComparablePriceDispersion {
   coefficient: number | null;
   low: number;

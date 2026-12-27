@@ -170,7 +170,7 @@ function MarketValuePlayerRow({
             {entry?.value ? (
               <ValuationConfidence
                 confidence={entry.value.current.confidence}
-                isFormulaOnly={entry.value.current.basedOnFundamentalOnly}
+                comparables={player?.marketValue?.comparableEstimate?.comparables ?? []}
               />
             ) : null}
           </div>
@@ -201,7 +201,7 @@ function MarketValuePlayerRow({
             {peak && !isPeakEqualToCurrent ? (
               <ValuationConfidence
                 confidence={peak.confidence}
-                isFormulaOnly={peak.basedOnFundamentalOnly ?? true}
+                comparables={peakComparables ?? []}
               />
             ) : null}
           </div>

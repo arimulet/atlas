@@ -729,4 +729,27 @@ describe("Player Market comparable calibration", () => {
     expect(resolveTransferGameWeek(1210, new Date("2026-09-18T22:54:09.000Z"))).toBe(1209);
     expect(resolveTransferGameWeek(1221, new Date("2026-12-13T09:59:53.000Z"))).toBe(1221);
   });
+
+  it("uses the middle half of the comparable sales as the range when prices disperse", () => {
+    const calibrated = calibratePlayerMarketValue(
+      player(),
+      [100_000, 400_000, 1_000_000, 2_000_000, 9_000_000].map((salePrice, index) =>
+        transfer({ transferId: `dispersed-${index}`, salePrice })
+      )
+    );
+
+    const { low, expected, high } = calibrated.calibratedValue;
+    expect(calibrated.confidence).toBe("low");
+    expect(low).toBe(400_000);
+    expect(high).toBe(Math.max(2_000_000, expected));
+    expect(expected).toBeGreaterThan(low);
+  });
+
+  it("keeps the fixed spread when there are too few sales for a price range", () => {
+    const { calibratedValue } = calibratePlayerMarketValue(player(), [transfer()]);
+    const spread = MARKET_CALIBRATION_CONFIG.rangeSpreadByConfidence.low;
+
+    expect(calibratedValue.low).toBeCloseTo(calibratedValue.expected * (1 - spread), -1);
+    expect(calibratedValue.high).toBeCloseTo(calibratedValue.expected * (1 + spread), -1);
+  });
 });
