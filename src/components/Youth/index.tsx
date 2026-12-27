@@ -165,6 +165,11 @@ function YouthPlayerRows({
             <span className={`atlas-youth-table__player-name-value${skillChangeClass}`}>
               {row.name}
             </span>
+            {row.isNew ? (
+              <span className="atlas-youth-player-indicator is-new" title="Joined the academy this week">
+                New
+              </span>
+            ) : null}
             {row.attentions.map((attention) => (
               <span
                 aria-label={attention.message}
