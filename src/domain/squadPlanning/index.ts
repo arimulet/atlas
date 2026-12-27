@@ -1,10 +1,10 @@
 import {
   BASE_TRAINING_AGE,
   calculateAgeTrainingCostFactor,
-  MAX_SKILL_LEVEL,
-  type TalentEstimate
+  MAX_SKILL_LEVEL
 } from "../training/index.js";
 import {
+  calculateTalentPotentialFactor,
   DEVELOPMENT_PRIORITY_WEIGHTS,
   DEVELOPMENT_PROFILES,
   suggestDevelopmentProfile,
@@ -421,7 +421,7 @@ function calculatePotential(
     0
   );
   const remainingRatio = remainingWeight / targetWeight;
-  const talentFactor = talentFactorFor(context.talent);
+  const talentFactor = calculateTalentPotentialFactor(context.talent);
   const ageFactor = agePotentialFactor(context);
   return roundScore(clamp(remainingRatio * talentFactor * ageFactor, 0, 1));
 }
@@ -615,11 +615,6 @@ function readAgeFactor(context: SquadPlayerContext): number {
 function agePotentialFactor(context: SquadPlayerContext): number {
   const ageFactor = readAgeFactor(context);
   return clamp(1 / Math.sqrt(Math.max(ageFactor, 1)), 0.25, 1);
-}
-
-function talentFactorFor(talent: TalentEstimate | null | undefined): number {
-  if (!talent?.value || !Number.isFinite(talent.value)) return 0.7;
-  return clamp(talent.value / 1.2, 0.55, 1.15);
 }
 
 export function meetsCoreSkillStandard(

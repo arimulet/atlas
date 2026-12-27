@@ -2,6 +2,7 @@ import {
   analyzeSquadDepth,
   assessYouthDevelopmentOpportunity,
   assessYouthProspect,
+  estimateTalentFromTrainingHistory,
   evaluateYouthDecisions,
   generateSquadPlanningRecommendations,
   summarizeYouthDecisions,
@@ -230,6 +231,7 @@ function createYouthDecisionContext(
   const history = trainingHistories.get(player.playerId) ?? player.trainingHistory ?? null;
   const prospect = assessYouthProspect({
     player: developmentPlayer,
+    talent: history ? estimateTalentFromTrainingHistory(history) : null,
     trainingHistory: history ? [history] : undefined
   });
 

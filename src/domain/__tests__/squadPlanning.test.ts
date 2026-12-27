@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   assessSquad,
   assessSquadRole,
+  NEUTRAL_HISTORICAL_TALENT,
   calculatePlayerLifecycle,
   SQUAD_PLANNING_CONFIG,
   type PlayerDevelopmentTarget,
@@ -29,7 +30,7 @@ function player(overrides: Partial<SquadPlayerContext> = {}): SquadPlayerContext
     profile: "defender",
     developmentTarget: { ...target },
     training: { kind: "advanced" },
-    talent: { value: 1.1, confidence: "high", evidenceCount: 4, evidences: [] },
+    talent: { value: 2.84, confidence: "high", evidenceCount: 4, evidences: [] },
     historyWeeks: 4,
     ...overrides
   };
@@ -97,6 +98,22 @@ describe("squad planning domain", () => {
     expect(assessment.role).toBe("developing");
     expect(assessment.lifecycle).toBe("development");
     expect(assessment.reasons).toContainEqual({ type: "active_development_plan" });
+  });
+
+  it("gives a faster player more potential and counts a missing talent as Normal", () => {
+    const potential = (value: number | null) =>
+      assessSquadRole(
+        player({
+          talent:
+            value === null
+              ? null
+              : { value, confidence: "high", evidenceCount: 4, evidences: [] }
+        })
+      ).developmentPotentialScore ?? 0;
+
+    expect(potential(2.4)).toBeGreaterThan(potential(NEUTRAL_HISTORICAL_TALENT));
+    expect(potential(3.8)).toBeLessThan(potential(NEUTRAL_HISTORICAL_TALENT));
+    expect(potential(null)).toBe(potential(NEUTRAL_HISTORICAL_TALENT));
   });
 
   it("classifies a raw 19-year-old defender as a prospect", () => {

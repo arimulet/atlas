@@ -39,7 +39,7 @@ function context(overrides: Partial<YouthProspectContext> = {}): YouthProspectCo
 
 describe("Youth Decision Engine: Youth Prospect Assessment", () => {
   it("scores a young player with strong primary skills as a good prospect", () => {
-    const assessment = assessYouthProspect(context({ talent: talent(1.2) }));
+    const assessment = assessYouthProspect(context({ talent: talent(2.6) }));
 
     expect(assessment.suggestedProfile).toBe("defender");
     expect(assessment.prospectScore).toBeGreaterThan(0.5);
@@ -94,24 +94,24 @@ describe("Youth Decision Engine: Youth Prospect Assessment", () => {
     expect(assessment.weaknesses).toContainEqual({ type: "unclear_profile" });
   });
 
-  it("uses reliable high talent to increase potential", () => {
+  it("raises potential for fast talent and lowers it for slow talent", () => {
     const withoutTalent = assessYouthProspect(context());
-    const highTalent = assessYouthProspect(context({ talent: talent(1.4, "high") }));
+    const fastTalent = assessYouthProspect(context({ talent: talent(2.4) }));
+    const slowTalent = assessYouthProspect(context({ talent: talent(3.8) }));
 
-    expect(highTalent.developmentPotentialScore).toBeGreaterThan(
+    expect(fastTalent.developmentPotentialScore).toBeGreaterThan(
+      withoutTalent.developmentPotentialScore ?? 0
+    );
+    expect(slowTalent.developmentPotentialScore).toBeLessThan(
       withoutTalent.developmentPotentialScore ?? 0
     );
   });
 
-  it("limits the impact of low-confidence talent", () => {
+  it("counts low-confidence talent as Normal", () => {
     const baseline = assessYouthProspect(context());
-    const lowConfidence = assessYouthProspect(context({ talent: talent(1.4, "low") }));
+    const lowConfidence = assessYouthProspect(context({ talent: talent(3.8, "low") }));
 
-    expect(
-      Math.abs(
-        (lowConfidence.developmentPotentialScore ?? 0) - (baseline.developmentPotentialScore ?? 0)
-      )
-    ).toBeLessThan(0.05);
+    expect(lowConfidence.developmentPotentialScore).toBe(baseline.developmentPotentialScore);
   });
 
   it("does not require talent to produce a partial assessment", () => {
