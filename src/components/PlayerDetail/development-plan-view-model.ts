@@ -6,8 +6,11 @@ import {
   type PlayerDevelopmentProjection,
   type PlayerTrainingPath
 } from "@atlas/application";
-import { DEVELOPMENT_PROFILES, type DevelopmentObjective } from "@atlas/domain";
-import type { TrainingPageData, TrainingPagePlayer } from "@atlas/web/app/types";
+import {
+  DEVELOPMENT_PROFILES,
+  type DevelopmentObjective,
+  type PlayerTrainingRecommendation
+} from "@atlas/domain";
 import type { PlayerDetailViewModel } from "@/app/view-models/player-detail-view-model";
 
 export interface DevelopmentPlanTargetRow {
@@ -88,7 +91,7 @@ export interface DevelopmentPlanViewModel {
   projectionStatus: PlayerDevelopmentProjection["projectionStatus"];
   weeklyTrainingAlignment: {
     status: "aligned" | "mismatch" | "unavailable";
-    plannedSkill: DevelopmentSkill | null;
+    recommendedSkill: DevelopmentSkill | null;
     currentSkill: DevelopmentSkill | null;
   };
   editor: {
@@ -100,7 +103,8 @@ export interface DevelopmentPlanViewModel {
 
 export interface CreateDevelopmentPlanViewModelInput {
   player: PlayerDetailViewModel;
-  training: TrainingPageData | null;
+  /** The same individual recommendation that the squad table shows. */
+  trainingRecommendation: PlayerTrainingRecommendation | null;
 }
 
 import { getSokkerSeason } from "@atlas/domain";
@@ -137,16 +141,13 @@ export function createDevelopmentPlanViewModel(
     return null;
   }
 
-  const trainingPlayer = findTrainingPlayer(input.training, input.player.player.id);
-  const latestReport = currentTrainingReport(input.training, trainingPlayer);
-
   return mapPlan({
     plan: developmentPlan,
     path: trainingPath,
     projection: developmentProjection,
     playerAge: input.player.player.age,
     currentSkills: input.player.skills,
-    latestReport
+    trainingRecommendation: input.trainingRecommendation
   });
 }
 
@@ -156,7 +157,7 @@ function mapPlan(input: {
   projection: import("@atlas/domain").PlayerDevelopmentProjection;
   playerAge: number;
   currentSkills: PlayerDetailViewModel["skills"];
-  latestReport: NonNullable<TrainingPagePlayer["latestReport"]> | null;
+  trainingRecommendation: PlayerTrainingRecommendation | null;
 }): DevelopmentPlanViewModel {
   const projectionByOrder = new Map(input.projection.steps.map((step) => [step.order, step]));
   const baseGameWeek = input.projection.generatedAtGameWeek;
@@ -240,8 +241,6 @@ function mapPlan(input: {
     confidence: milestone.confidence,
     label: milestoneLabel(milestone.type, milestone.skill)
   }));
-  const plannedSkill = path[0]?.skill ?? null;
-  const currentSkill = developmentSkillForTrainingType(input.latestReport?.type);
   const lastProjectedStep = input.projection.steps.at(-1);
   const isPartial = input.projection.completion.estimatedWeeks === null && lastProjectedStep !== undefined;
   const endGameWeek = isPartial ? lastProjectedStep.estimatedGameWeek : input.projection.completion.estimatedGameWeek;
@@ -298,16 +297,7 @@ function mapPlan(input: {
     milestones,
     completed: input.plan.gap.totalGap === 0,
     projectionStatus: input.projection.projectionStatus,
-    weeklyTrainingAlignment: {
-      status:
-        plannedSkill === null || currentSkill === null
-          ? "unavailable"
-          : plannedSkill === currentSkill
-            ? "aligned"
-            : "mismatch",
-      plannedSkill,
-      currentSkill
-    },
+    weeklyTrainingAlignment: alignWithRecommendation(input.trainingRecommendation),
     editor: {
       profile: input.plan.target.profile,
       objective: input.plan.target.objective ?? "sportive",
@@ -335,28 +325,6 @@ export function targetDefaultsForProfile(
       skill.skill,
       Math.max(currentLevels[skill.skill] ?? 0, skill.defaultTargetLevel)
     ])
-  );
-}
-
-function findTrainingPlayer(
-  training: TrainingPageData | null,
-  playerId: string
-): TrainingPagePlayer | null {
-  return training?.players.find((player) => String(player.playerId) === playerId) ?? null;
-}
-
-function currentTrainingReport(
-  training: TrainingPageData | null,
-  player: TrainingPagePlayer | null
-): NonNullable<TrainingPagePlayer["latestReport"]> | null {
-  if (player?.latestReport) {
-    return player.latestReport;
-  }
-
-  return (
-    training?.history
-      ?.filter((report) => report.playerId === Number(player?.id))
-      .sort((left, right) => right.gameWeek - left.gameWeek)[0] ?? null
   );
 }
 
@@ -434,6 +402,24 @@ function warningLabel(code: DevelopmentProjectionWarning): string {
     continuous_training_not_assumed: "Continuous training is not assumed."
   };
   return labels[code];
+}
+
+/** The path follows the shared formation blocks, so its first step is not a recommendation. */
+function alignWithRecommendation(
+  recommendation: PlayerTrainingRecommendation | null
+): DevelopmentPlanViewModel["weeklyTrainingAlignment"] {
+  const currentSkill = developmentSkillForTrainingType(recommendation?.currentSkill);
+  if (recommendation?.status === "switch_skill") {
+    const recommendedSkill = developmentSkillForTrainingType(recommendation.recommendedSkill);
+    return {
+      status: recommendedSkill && currentSkill ? "mismatch" : "unavailable",
+      recommendedSkill,
+      currentSkill
+    };
+  }
+  return recommendation?.status === "continue"
+    ? { status: "aligned", recommendedSkill: currentSkill, currentSkill }
+    : { status: "unavailable", recommendedSkill: null, currentSkill };
 }
 
 function developmentSkillForTrainingType(type: string | undefined): DevelopmentSkill | null {

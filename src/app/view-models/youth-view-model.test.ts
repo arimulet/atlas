@@ -44,6 +44,13 @@ describe("youth view model", () => {
     });
   });
 
+  it("marks only the juniors in their first academy week as new", () => {
+    const planning = createPlanning();
+    planning.derived.players[0]!.weeksInAcademy = 1;
+
+    expect(createYouthPlayerRows(planning).map((row) => row.isNew)).toEqual([true, false]);
+  });
+
   it("maps each player attention for inline display", () => {
     const rows = createYouthPlayerRows(createPlanning());
 

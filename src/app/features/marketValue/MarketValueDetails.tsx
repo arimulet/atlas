@@ -1,4 +1,9 @@
-import type { MarketComparable, MarketValueRange } from "@atlas/domain";
+import {
+  findLowConfidenceReason,
+  type LowConfidenceReason,
+  type MarketComparable,
+  type MarketValueRange
+} from "@atlas/domain";
 import { formatSokkerSeasonWeek } from "@/app/formatters";
 import {
   formatMarketMoney,
@@ -23,15 +28,32 @@ export function ValueRange({
   );
 }
 
+const LOW_CONFIDENCE_LABELS: Record<LowConfidenceReason, { label: string; explanation: string }> = {
+  no_sales: {
+    label: "no sales",
+    explanation: "No comparable sales: estimated from age and skills only"
+  },
+  few_sales: {
+    label: "few sales",
+    explanation: "Fewer than 3 comparable sales"
+  },
+  dispersed_prices: {
+    label: "dispersed prices",
+    explanation:
+      "Similar players sold at very different prices. The range covers the middle half of those sales"
+  }
+};
+
 export function ValuationConfidence({
   confidence,
-  isFormulaOnly
+  comparables
 }: {
   confidence: ConfidenceViewModel;
-  isFormulaOnly: boolean;
+  comparables: readonly MarketComparable[];
 }) {
-  const explanation = isFormulaOnly
-    ? "No comparable sales: estimated from age and skills only"
+  const reason = confidence.level === "low" ? findLowConfidenceReason(comparables) : null;
+  const explanation = reason
+    ? LOW_CONFIDENCE_LABELS[reason].explanation
     : "Backed by comparable sales";
 
   return (
@@ -40,7 +62,7 @@ export function ValuationConfidence({
       title={`${confidence.label}. ${explanation}.`}
     >
       {confidence.label.replace(" confidence", "")}
-      {isFormulaOnly ? " · no sales" : null}
+      {reason ? ` · ${LOW_CONFIDENCE_LABELS[reason].label}` : null}
     </span>
   );
 }

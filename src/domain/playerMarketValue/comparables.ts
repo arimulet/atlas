@@ -19,6 +19,7 @@ import type {
   ComparableDifference,
   ComparableMarketEstimate,
   FindMarketComparablesOptions,
+  LowConfidenceReason,
   MarketCalibrationConfig,
   MarketComparable,
   MarketComparableTarget,
@@ -36,6 +37,7 @@ const VALID_MAXIMUM_AGE = 45;
 const VALID_MAXIMUM_SKILL = 20;
 /** 90% similarity equals a weighted distance of about 1.4 levels (the square root of two). */
 const SIMILARITY_LOSS_PER_LEVEL = 0.1 / Math.SQRT2;
+const MAXIMUM_MEDIUM_CONFIDENCE_DISPERSION = 0.55;
 
 export function calculatePlayerMarketSimilarity(
   target: MarketComparableTarget,
@@ -247,6 +249,31 @@ export function estimateComparableMarketValue(
     confidence,
     outliers: [],
     priceDispersion
+  };
+}
+
+/** The part of the evidence that keeps a valuation at low confidence, if the sales explain it. */
+export function findLowConfidenceReason(
+  comparables: readonly MarketComparable[],
+  config: MarketCalibrationConfig = MARKET_CALIBRATION_CONFIG
+): LowConfidenceReason | null {
+  if (comparables.length === 0) return "no_sales";
+  if (comparables.length < config.minimumSamplesForMediumConfidence) return "few_sales";
+  const { coefficient } = calculatePriceDispersion(comparables);
+  return (coefficient ?? 1) > MAXIMUM_MEDIUM_CONFIDENCE_DISPERSION ? "dispersed_prices" : null;
+}
+
+/** Prices between which the middle half of the comparable sales falls. */
+export function calculateCentralPriceRange(
+  comparables: readonly MarketComparable[]
+): { low: number; high: number } | null {
+  if (comparables.length === 0) return null;
+  const prices = comparables
+    .map((comparable) => comparable.adjustedSalePrice)
+    .sort((left, right) => left - right);
+  return {
+    low: roundMoney(interpolateQuantile(prices, 0.25)),
+    high: roundMoney(interpolateQuantile(prices, 0.75))
   };
 }
 
@@ -542,7 +569,7 @@ function calculateComparableConfidence(
   if (
     comparables.length >= config.minimumSamplesForMediumConfidence &&
     averageSimilarity >= 0.65 &&
-    (dispersion.coefficient ?? 1) <= 0.55
+    (dispersion.coefficient ?? 1) <= MAXIMUM_MEDIUM_CONFIDENCE_DISPERSION
   ) {
     return "medium";
   }
@@ -789,6 +816,13 @@ function calculateMedian(values: readonly number[]): number {
   const sorted = [...values].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[middle - 1]! + sorted[middle]!) / 2 : sorted[middle]!;
+}
+
+function interpolateQuantile(sorted: readonly number[], quantile: number): number {
+  const position = (sorted.length - 1) * quantile;
+  const lower = sorted[Math.floor(position)]!;
+  const upper = sorted[Math.ceil(position)]!;
+  return lower + (upper - lower) * (position - Math.floor(position));
 }
 
 function roundMoney(value: number): number {

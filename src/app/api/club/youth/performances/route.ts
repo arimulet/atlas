@@ -8,7 +8,7 @@ export async function GET() {
       getYouthPerformances(clubId),
       getRealYouthAcademyPlanning(clubId)
     ]);
-    return jsonResponse({ ...data, academyPlayers: academy.derived.players.map(({ id, playerId, name, countryName, age, weeksRemaining, skill, formation, observations, status }) => ({ id, playerId, name, countryName, age, weeksRemaining, skill, formation, observations, status })) });
+    return jsonResponse({ ...data, academyPlayers: academy.derived.players.map(({ id, playerId, name, countryName, age, weeksRemaining, weeksInAcademy, skill, formation, observations, status }) => ({ id, playerId, name, countryName, age, weeksRemaining, weeksInAcademy, skill, formation, observations, status })) });
   } catch (error) {
     return handleApiError(error);
   }

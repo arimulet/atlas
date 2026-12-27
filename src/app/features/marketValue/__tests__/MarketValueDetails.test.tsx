@@ -54,24 +54,36 @@ describe("market value details", () => {
     expect(html).toContain('aria-label="Show skills of Comparable Player at the time of transfer"');
   });
 
-  it("shows the confidence and flags valuations without comparable sales", () => {
-    const backed = renderToStaticMarkup(
-      <ValuationConfidence
-        confidence={{ level: "high", label: "High confidence" }}
-        isFormulaOnly={false}
-      />
-    );
-    const formulaOnly = renderToStaticMarkup(
-      <ValuationConfidence
-        confidence={{ level: "low", label: "Low confidence" }}
-        isFormulaOnly
-      />
-    );
+  it("shows the reason for a low confidence", () => {
+    const sale = (adjustedSalePrice: number): MarketComparable => ({
+      transfer: {
+        age: 18,
+        transferDate: new Date(),
+        salePrice: adjustedSalePrice,
+        skills: {},
+        source: "imported"
+      },
+      similarityScore: 0.95,
+      recencyWeight: 1,
+      dataQualityWeight: 1,
+      adjustedSimilarityScore: 0.95,
+      normalizedSalePrice: adjustedSalePrice,
+      adjustedSalePrice,
+      differences: []
+    });
+    const render = (level: "low" | "high", prices: number[]) =>
+      renderToStaticMarkup(
+        <ValuationConfidence
+          confidence={{ level, label: level === "low" ? "Low confidence" : "High confidence" }}
+          comparables={prices.map(sale)}
+        />
+      );
 
-    expect(backed).toContain("is-high");
-    expect(backed).not.toContain("no sales");
-    expect(formulaOnly).toContain("is-low");
-    expect(formulaOnly).toContain("no sales");
+    expect(render("low", [])).toContain("Low · no sales");
+    expect(render("low", [100, 110])).toContain("Low · few sales");
+    expect(render("low", [10, 100, 1000])).toContain("Low · dispersed prices");
+    expect(render("high", [100, 100, 100])).toContain("is-high");
+    expect(render("high", [100, 100, 100])).not.toContain("·");
   });
 
   it("explains when an estimate has no direct comparable evidence", () => {

@@ -1,4 +1,5 @@
 import {
+  calculateCentralPriceRange,
   estimateComparableMarketValue,
   findMarketComparables,
   playerFromTransferRecord
@@ -141,7 +142,12 @@ export function calibratePlayerMarketValue(
     calibrationFactor,
     config
   );
-  const calibratedValue = createCalibratedRange(calibratedExpected, confidence, config);
+  const calibratedValue = createCalibratedRange(
+    calibratedExpected,
+    confidence,
+    comparableEstimate?.comparables ?? [],
+    config
+  );
   const reasons: PlayerMarketValueReason[] = [...fundamental.reasons];
 
   if (!comparableEstimate || !calibrationFactor) {
@@ -378,8 +384,18 @@ function calculateCalibratedConfidence(
 function createCalibratedRange(
   expected: number,
   confidence: Confidence,
+  comparables: readonly MarketComparable[],
   config: MarketCalibrationConfig
 ): MarketValueRange {
+  if (confidence === "low" && comparables.length >= config.minimumSamplesForMediumConfidence) {
+    const central = calculateCentralPriceRange(comparables)!;
+    // The expected value also weighs the formula, so it can fall outside the central sales.
+    return {
+      low: Math.min(central.low, Math.max(0, roundNumber(expected))),
+      expected: Math.max(0, roundNumber(expected)),
+      high: Math.max(central.high, roundNumber(expected))
+    };
+  }
   const spread = config.rangeSpreadByConfidence[confidence];
   return {
     low: Math.max(0, roundNumber(expected * (1 - spread))),

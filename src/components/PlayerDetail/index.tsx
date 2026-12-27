@@ -149,7 +149,7 @@ function PlayerDetailContent({
           isPlanningLoading={isPlanningLoading}
           clubId={clubId}
           player={viewModel}
-          training={training}
+          trainingRecommendation={trainingRecommendation ?? null}
           marketValue={viewModel.marketValue ?? null}
           onTargetUpdated={onTargetUpdated}
         />
@@ -163,13 +163,25 @@ interface DevelopmentPlanSectionProps {
   isPlanningLoading: boolean;
   clubId: string | null;
   player: PlayerDetailViewModel;
-  training: PlayerDetailProps["training"];
+  trainingRecommendation: NonNullable<PlayerDetailProps["trainingRecommendation"]> | null;
   marketValue: PlayerMarketValueViewModel | null;
   onTargetUpdated?: PlayerDetailProps["onTargetUpdated"];
 }
 
-function DevelopmentPlanSection({ clubId, player, training, marketValue, onTargetUpdated, isPlanningLoading }: DevelopmentPlanSectionProps) {
-  const developmentPlan = usePlayerDevelopmentPlan({ clubId, player, training, onTargetUpdated });
+function DevelopmentPlanSection({
+  clubId,
+  player,
+  trainingRecommendation,
+  marketValue,
+  onTargetUpdated,
+  isPlanningLoading
+}: DevelopmentPlanSectionProps) {
+  const developmentPlan = usePlayerDevelopmentPlan({
+    clubId,
+    player,
+    trainingRecommendation,
+    onTargetUpdated
+  });
   const currentSkills = Object.fromEntries(
     player.skills
       .filter((skill): skill is typeof skill & { value: number } => skill.value !== null)
