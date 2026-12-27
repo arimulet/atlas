@@ -248,10 +248,13 @@ function createCapacityViewModel(
   allocation: FinancialStrategyData["capitalAllocation"],
   currency: string | null
 ): CapitalCapacityViewModel {
-  const { knownPayrollWeeks, additionalSafetyBufferWeeks } = allocation.reserve.reserveBasis;
+  const { knownPayrollWeeks, additionalSafetyBufferWeeks, cashFloorApplied } =
+    allocation.reserve.reserveBasis;
   return {
     reserve: money(allocation.reserve.minimumCashReserve, currency),
-    reserveWeeks: `${knownPayrollWeeks + additionalSafetyBufferWeeks} known payroll weeks`,
+    reserveWeeks: cashFloorApplied
+      ? "Club minimum reserve"
+      : `${knownPayrollWeeks + additionalSafetyBufferWeeks} known payroll weeks`,
     spendableCash: money(allocation.spendableCash.availableCash, currency),
     conservative: money(allocation.investmentCapacity.conservative, currency),
     maximumRecommended: money(allocation.investmentCapacity.maximumRecommended, currency),

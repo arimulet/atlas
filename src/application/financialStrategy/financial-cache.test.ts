@@ -4,11 +4,15 @@ const mocks = vi.hoisted(() => ({
   club: vi.fn(),
   snapshot: vi.fn(),
   squad: vi.fn(),
-  assess: vi.fn()
+  assess: vi.fn(),
+  countries: vi.fn()
 }));
 vi.mock("@atlas/database", () => ({
   MongoClubRepository: class {
     findById = mocks.club;
+  },
+  MongoCountryRepository: class {
+    getAll = mocks.countries;
   },
   MongoSnapshotRepository: class {
     findLatestByClub = mocks.snapshot;
@@ -54,5 +58,37 @@ describe("financial assessment cache", () => {
     expect(await getClubFinancialAssessment("one")).toEqual(fresh);
     expect(fresh).toEqual({ budget: 2 });
     expect(mocks.club).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("minimum cash reserve", () => {
+  const reserveFor = async (currency: string) => {
+    mocks.club.mockResolvedValue({ clubId: 1, budget: 1, currency, staff: [] });
+    await getClubFinancialAssessment("one");
+    return mocks.assess.mock.calls[0]?.[0].club.minimumCashReserve;
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    invalidateFinancialAssessmentCache();
+    mocks.snapshot.mockResolvedValue({ players: [] });
+    mocks.squad.mockResolvedValue({ players: [], depthPlayers: [] });
+    mocks.assess.mockReturnValue({});
+    mocks.countries.mockResolvedValue([
+      { currencyName: "zl", currencyRate: 1 },
+      { currencyName: "u$s", currencyRate: 4 }
+    ]);
+  });
+
+  it("keeps u$s 4,000,000 for clubs that already use dollars", async () => {
+    expect(await reserveFor("u$s")).toBe(4_000_000);
+  });
+
+  it("converts the reserve to the club currency", async () => {
+    expect(await reserveFor("zl")).toBe(16_000_000);
+  });
+
+  it("falls back to the payroll reserve when the rate is unknown", async () => {
+    expect(await reserveFor("??")).toBeNull();
   });
 });
