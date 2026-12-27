@@ -1,11 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { PlayerDevelopmentTargetOverride } from "@atlas/domain";
+import type { PlayerDevelopmentTargetOverride, PlayerTrainingRecommendation } from "@atlas/domain";
 import {
   resetPlayerDevelopmentTarget,
   savePlayerDevelopmentTarget
 } from "@/api";
-import type { TrainingPageData } from "@/app/types";
 import type { PlayerDetailViewModel } from "@/app/view-models/player-detail-view-model";
 import {
   createDevelopmentPlanViewModel,
@@ -15,7 +14,7 @@ import {
 export interface UsePlayerDevelopmentPlanInput {
   clubId: string | null;
   player: PlayerDetailViewModel;
-  training: TrainingPageData | null;
+  trainingRecommendation: PlayerTrainingRecommendation | null;
   onTargetUpdated?: () => Promise<void> | void;
 }
 
@@ -39,9 +38,9 @@ export function usePlayerDevelopmentPlan(
     () =>
       createDevelopmentPlanViewModel({
         player: input.player,
-        training: input.training
+        trainingRecommendation: input.trainingRecommendation
       }),
-    [input.player, input.training]
+    [input.player, input.trainingRecommendation]
   );
 
   const updateTarget = useCallback(

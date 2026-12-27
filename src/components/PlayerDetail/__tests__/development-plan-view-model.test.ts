@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type {
   PlayerDevelopmentPlan,
   PlayerDevelopmentProjection,
-  PlayerTrainingPath
+  PlayerTrainingPath,
+  PlayerTrainingRecommendation
 } from "@atlas/domain";
 import type { PlayerDetailViewModel } from "@/app/view-models/player-detail-view-model";
 import { createDevelopmentPlanViewModel } from "../development-plan-view-model";
@@ -125,43 +126,18 @@ function createPlayer(): PlayerDetailViewModel {
   };
 }
 
-function createTraining(): NonNullable<
-  Parameters<typeof createDevelopmentPlanViewModel>[0]["training"]
-> {
+function createRecommendation(
+  overrides: Partial<PlayerTrainingRecommendation>
+): PlayerTrainingRecommendation {
   return {
-    snapshotId: "snapshot-1",
-    snapshotDate: "2026-08-20T00:00:00.000Z",
-    configuration: { GK: 0, DEF: 0, MID: 0, ATT: 0 },
-    players: [
-      {
-        id: "7",
-        playerId: 7,
-        name: "Test Player",
-        age: 18,
-        training: { position: 1, advanced: true },
-        latestReport: {
-          playerId: 7,
-          gameWeek: 1200,
-          seasonWeek: 20,
-          date: "2026-08-20T00:00:00.000Z",
-          type: "defending",
-          kind: "advanced",
-          intensity: 100,
-          age: 18,
-          skills: { defending: 10 },
-          skillsChange: {},
-          skillChanges: []
-        },
-        talentEstimate: {
-          value: 8,
-          confidence: "high",
-          evidenceCount: 3,
-          evidences: []
-        }
-      }
-    ],
-    history: []
-  };
+    playerId: 7,
+    status: "continue",
+    currentSkill: "defending",
+    alternatives: [],
+    confidence: "high",
+    reasons: [],
+    ...overrides
+  } as PlayerTrainingRecommendation;
 }
 
 describe("createDevelopmentPlanViewModel", () => {
@@ -178,7 +154,7 @@ describe("createDevelopmentPlanViewModel", () => {
       { ...initialStep, order: 3, fromLevel: 11, toLevel: 12 }
     ];
 
-    const plan = createDevelopmentPlanViewModel({ player, training: null });
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation: null });
 
     expect(plan?.path.map((step) => step.projectedSkills)).toEqual([
       { defender: 11, pace: 10 },
@@ -194,7 +170,7 @@ describe("createDevelopmentPlanViewModel", () => {
       estimatedWeeks: null, estimatedGameWeek: null, estimatedDate: null, estimatedAge: null
     };
 
-    const plan = createDevelopmentPlanViewModel({ player, training: null });
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation: null });
 
     expect(plan?.completion).toMatchObject({ estimatedWeeks: 9, estimatedGameWeek: 1209, isPartial: true });
   });
@@ -203,15 +179,14 @@ describe("createDevelopmentPlanViewModel", () => {
     const player = createPlayer();
     player.developmentProjection!.warnings = ["trajectory_horizon_reached", "path_incomplete"];
 
-    const plan = createDevelopmentPlanViewModel({ player, training: null });
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation: null });
 
     expect(plan?.warnings.map((warning) => warning.code)).toEqual(["path_incomplete"]);
   });
   it("maps the automatic target, progress, next step and assumptions", () => {
     const player = createPlayer();
-    const training = createTraining();
 
-    const plan = createDevelopmentPlanViewModel({ player, training });
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation: null });
 
     expect(plan).not.toBeNull();
     expect(plan?.profile.source).toBe("automatic");
@@ -222,7 +197,7 @@ describe("createDevelopmentPlanViewModel", () => {
 
 
   it("produces deterministic path rows and projected milestones", () => {
-    const input = { player: createPlayer(), training: createTraining() };
+    const input = { player: createPlayer(), trainingRecommendation: null };
 
     const first = createDevelopmentPlanViewModel(input);
     const second = createDevelopmentPlanViewModel(input);
@@ -236,16 +211,15 @@ describe("createDevelopmentPlanViewModel", () => {
     const player = createPlayer();
     player.trainingPath = { ...player.trainingPath!, completed: true };
 
-    const plan = createDevelopmentPlanViewModel({ player, training: createTraining() });
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation: null });
 
     expect(plan?.progress.remainingLevels).toBeGreaterThan(0);
     expect(plan?.completed).toBe(false);
   });
 
-  it("keeps projected age unchanged when step stays within the same Sokker season even if latest training report is from previous season", () => {
+  it("keeps projected age unchanged when step stays within the same Sokker season", () => {
     const player = createPlayer();
     player.player.age = 19;
-    const training = createTraining();
 
     // Snapshot gameWeek is 1205 (Season 78 Week 8)
     if (player.developmentProjection) {
@@ -267,16 +241,50 @@ describe("createDevelopmentPlanViewModel", () => {
       ];
     }
 
-    // Training history's latest report is from Season 77 Week 13 (gameWeek 1200) because Week 1 training hasn't run yet
-    const latestReport = training.players[0]?.latestReport;
-    if (latestReport) {
-      latestReport.gameWeek = 1200;
-    }
-
-    const plan = createDevelopmentPlanViewModel({ player, training });
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation: null });
 
     // Step ending at GameWeek 1209 (Season 78 W12) relative to snapshot GameWeek 1205 (Season 78 W8) is still 19 yo
     expect(plan?.path[0]?.estimatedAge).toBe(19);
   });
+
+  it("recommends the individual skill instead of the first step of the shared path", () => {
+    const player = createPlayer();
+
+    const plan = createDevelopmentPlanViewModel({
+      player,
+      trainingRecommendation: createRecommendation({
+        status: "switch_skill",
+        recommendedSkill: "pace"
+      })
+    });
+
+    expect(plan?.path[0]?.skill).toBe("defender");
+    expect(plan?.weeklyTrainingAlignment).toEqual({
+      status: "mismatch",
+      recommendedSkill: "pace",
+      currentSkill: "defender"
+    });
+  });
+
+  it("does not report a mismatch when the recommendation keeps the current skill", () => {
+    const player = createPlayer();
+    const trainingRecommendation = createRecommendation({ currentSkill: "pace" });
+
+    const plan = createDevelopmentPlanViewModel({ player, trainingRecommendation });
+
+    expect(plan?.weeklyTrainingAlignment.status).toBe("aligned");
+  });
+
+  it.each([null, createRecommendation({ status: "hold" })])(
+    "has no alignment without a usable recommendation",
+    (trainingRecommendation) => {
+      const plan = createDevelopmentPlanViewModel({
+        player: createPlayer(),
+        trainingRecommendation
+      });
+
+      expect(plan?.weeklyTrainingAlignment.status).toBe("unavailable");
+    }
+  );
 });
 
