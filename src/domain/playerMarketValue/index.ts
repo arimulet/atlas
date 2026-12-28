@@ -41,12 +41,13 @@ export function calculateSkillValue(
   config: PlayerMarketValueConfig = PLAYER_MARKET_VALUE_CONFIG
 ): number {
   const resolvedProfile = profile ?? resolveProfileForPlayer(player).profile;
-  const definition = DEVELOPMENT_PROFILES[resolvedProfile];
-  const totalWeight = definition.relevantSkills.reduce(
+  const relevantSkills = readValuedSkills(resolvedProfile, config);
+  if (relevantSkills.length === 0) return 0;
+  const totalWeight = relevantSkills.reduce(
     (total, item) => total + DEVELOPMENT_PRIORITY_WEIGHTS[item.priority],
     0
   );
-  const weightedCurve = definition.relevantSkills.reduce((total, item) => {
+  const weightedCurve = relevantSkills.reduce((total, item) => {
     const level = readSkill(player.skills, item.skill);
     const weight = DEVELOPMENT_PRIORITY_WEIGHTS[item.priority];
     return total + calculateMarketSkillCurve(level ?? 0, config) * weight;
@@ -79,7 +80,8 @@ export function estimatePlayerMarketValue(
   const profile = profileResolution.profile;
   const reasons: PlayerMarketValueReason[] = [];
   const hasValidAge = isValidAge(player.age);
-  const knownRelevantSkills = DEVELOPMENT_PROFILES[profile].relevantSkills.filter(
+  const relevantSkills = readValuedSkills(profile, config);
+  const knownRelevantSkills = relevantSkills.filter(
     ({ skill }) => readSkill(player.skills, skill) !== null
   );
 
@@ -88,7 +90,7 @@ export function estimatePlayerMarketValue(
   }
   if (
     !hasValidAge ||
-    knownRelevantSkills.length < DEVELOPMENT_PROFILES[profile].relevantSkills.length
+    knownRelevantSkills.length < relevantSkills.length
   ) {
     reasons.push({ type: "incomplete_data" });
   }
@@ -294,18 +296,30 @@ function formationFromTrainingPosition(
   return "MID";
 }
 
+function readValuedSkills(
+  profile: DevelopmentProfile,
+  config: PlayerMarketValueConfig
+): (typeof DEVELOPMENT_PROFILES)[DevelopmentProfile]["relevantSkills"] {
+  const { relevantSkills } = DEVELOPMENT_PROFILES[profile];
+  const ignoredSkills = config.ignoredSkills ?? [];
+  return ignoredSkills.length === 0
+    ? relevantSkills
+    : relevantSkills.filter(({ skill }) => !ignoredSkills.includes(skill));
+}
+
 function calculateDistributionAdjustment(
   skills: SkillSet,
   profile: DevelopmentProfile,
   skillValue: number,
   config: PlayerMarketValueConfig
 ): number {
-  const relevant = DEVELOPMENT_PROFILES[profile].relevantSkills
+  const relevantSkills = readValuedSkills(profile, config);
+  const relevant = relevantSkills
     .map(({ skill }) => readSkill(skills, skill))
     .filter((level): level is number => level !== null);
   if (relevant.length === 0 || skillValue <= 0) return 0;
 
-  const coverage = relevant.length / DEVELOPMENT_PROFILES[profile].relevantSkills.length;
+  const coverage = relevant.length / relevantSkills.length;
   const usefulCoverage = relevant.filter((level) => level >= 8).length / relevant.length;
   const balance = 1 - standardDeviation(relevant) / VALID_MAXIMUM_SKILL;
   const quality = clamp(coverage * 0.35 + usefulCoverage * 0.4 + balance * 0.25, 0, 1);

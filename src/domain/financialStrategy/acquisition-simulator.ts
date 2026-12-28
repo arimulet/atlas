@@ -7,14 +7,18 @@ import {
 } from "./acquisition-development.js";
 import { ADVANCED_TRAINING_SLOT_COUNT, MAX_STAMINA_LEVEL } from "../training/constants.js";
 import { WEEKS_PER_SOKKER_SEASON } from "../sokker/calendar.js";
-import type { SkillSet } from "../types.js";
+import type { SkillKey, SkillSet } from "../types.js";
 import type { ClubFinancialAssessment, FinancialPositionStatus } from "./types.js";
 import type { CapitalAllocationReason, InvestmentSafetyAssessment } from "./capital-types.js";
 import { assessInvestmentSafety } from "./capital-allocation.js";
 import type { SquadDepthAnalysis, SquadDepthPlayer } from "../squadPlanning/depth-types.js";
 import type { SquadPlanningRecommendations } from "../squadPlanning/recommendation-types.js";
 import type { DevelopmentProfile } from "../playerDevelopment/types.js";
-import { estimatePlayerMarketValue } from "../playerMarketValue/index.js";
+import {
+  estimatePlayerMarketValue,
+  PLAYER_MARKET_VALUE_CONFIG,
+  type PlayerMarketValueConfig
+} from "../playerMarketValue/index.js";
 import { calibratePlayerMarketValue } from "../playerMarketValue/calibration.js";
 import type { PlayerTransferRecord } from "../playerMarketValue/calibration-types.js";
 import { ACQUISITION_POSITION_PROFILES, type AcquisitionPosition } from "./acquisition-targets.js";
@@ -34,6 +38,8 @@ export interface PlayerAcquisitionSimulationInput {
   age?: number | null;
   position?: "GK" | "DEF" | "MID" | "ATT" | string | null;
   skills?: Record<string, number>;
+  /** Skills left out of position, market and squad comparisons; training plans still use them. */
+  excludedSkills?: readonly SkillKey[];
   name?: string | null;
   playerId?: number | null;
 }
@@ -183,9 +189,32 @@ export function estimatePlayerWeeklyWage(
   return Math.round(base);
 }
 
+const POSITION_SIGNATURE_SKILLS = [
+  { position: "GK", skill: "keeper" },
+  { position: "DEF", skill: "defender" },
+  { position: "MID", skill: "playmaker" },
+  { position: "ATT", skill: "striker" }
+] as const;
+
+function omitSkills(
+  skills: Record<string, number>,
+  excludedSkills: readonly SkillKey[]
+): Record<string, number> {
+  if (excludedSkills.length === 0) return skills;
+  return Object.fromEntries(
+    Object.entries(skills).filter(([skill]) => !excludedSkills.some((item) => item === skill))
+  );
+}
+
 export function inferPositionFromSkills(
-  skills: Record<string, number>
+  allSkills: Record<string, number>,
+  excludedSkills: readonly SkillKey[] = []
 ): "GK" | "DEF" | "MID" | "ATT" {
+  const candidates = POSITION_SIGNATURE_SKILLS.filter(
+    ({ skill }) => !excludedSkills.includes(skill)
+  );
+  if (candidates.length === 1) return candidates[0]!.position;
+  const skills = omitSkills(allSkills, excludedSkills);
   const gk = skills.keeper ?? 0;
   const def = skills.defender ?? (skills as Record<string, number>).defending ?? 0;
   const mid = skills.playmaker ?? (skills as Record<string, number>).playmaking ?? 0;
@@ -212,16 +241,23 @@ export function inferPositionFromSkills(
   const passing = skills.passing ?? 0;
   const technique = skills.technique ?? 0;
 
-  const defScore = def * 3 + pace * 1.5 + technique * 1.0;
-  const midScore = mid * 3 + passing * 2.0 + technique * 1.5;
-  const attScore = att * 3 + pace * 2.0 + technique * 1.5;
+  const scoreUnlessExcluded = (skill: SkillKey, score: number) =>
+    excludedSkills.includes(skill) ? -1 : score;
+  const defScore = scoreUnlessExcluded("defender", def * 3 + pace * 1.5 + technique * 1.0);
+  const midScore = scoreUnlessExcluded(
+    "playmaker",
+    mid * 3 + passing * 2.0 + technique * 1.5
+  );
+  const attScore = scoreUnlessExcluded("striker", att * 3 + pace * 2.0 + technique * 1.5);
 
   if (defScore > midScore && defScore > attScore) return "DEF";
   if (attScore > midScore && attScore > defScore) return "ATT";
   if (midScore > defScore && midScore > attScore) return "MID";
 
   // Balanced default
-  return "MID";
+  return excludedSkills.includes("playmaker") && !excludedSkills.includes("defender")
+    ? "DEF"
+    : "MID";
 }
 
 export function simulatePlayerAcquisition(
@@ -237,9 +273,16 @@ export function simulatePlayerAcquisition(
       }
     }
   }
+  const excludedSkills = input.excludedSkills ?? [];
+  const comparedSkills = (skills: Record<string, number>): SkillSet =>
+    omitSkills(skills, excludedSkills) as SkillSet;
+  const marketValueConfig: PlayerMarketValueConfig | undefined =
+    excludedSkills.length > 0
+      ? { ...PLAYER_MARKET_VALUE_CONFIG, ignoredSkills: excludedSkills }
+      : undefined;
   const normalizedPosition: "GK" | "DEF" | "MID" | "ATT" = input.position
     ? (input.position.toUpperCase() as "GK" | "DEF" | "MID" | "ATT")
-    : inferPositionFromSkills(normalizedSkills);
+    : inferPositionFromSkills(normalizedSkills, excludedSkills);
   const targetPosition = input.targetPosition ?? normalizedPosition;
   const targetProfile = POSITION_TO_PROFILE[targetPosition] ?? null;
   const originalProfile = ACQUISITION_POSITION_PROFILES[normalizedPosition] ?? null;
@@ -264,12 +307,14 @@ export function simulatePlayerAcquisition(
             playerId: input.playerId ?? 0,
             age: normalizedAge ?? 20,
             gameWeek: context.currentGameWeek ?? null,
-            skills: normalizedSkills as SkillSet,
+            skills: comparedSkills(normalizedSkills),
             position: (normalizedPosition as "GK" | "DEF" | "MID" | "ATT") ?? undefined
           },
           developmentProfile: originalProfile ?? undefined
         },
-        context.marketTransfers ?? []
+        context.marketTransfers ?? [],
+        {},
+        marketValueConfig
       );
 
       if (
@@ -343,14 +388,22 @@ export function simulatePlayerAcquisition(
     ? squadPlayers.filter((p) => p.profile === targetProfile)
     : [];
 
-  const candidateScore = calculatePositionScore(targetPosition, normalizedSkills);
+  const candidateScore = calculatePositionScore(
+    targetPosition,
+    comparedSkills(normalizedSkills) as Record<string, number>
+  );
   let projectedHierarchy: "starter" | "rotation" | "depth" = "rotation";
 
   if (sameProfilePlayers.length === 0) {
     projectedHierarchy = "starter";
   } else {
     const sortedScores = sameProfilePlayers
-      .map((p) => calculatePositionScore(targetPosition, p.skills as Record<string, number>))
+      .map((p) =>
+        calculatePositionScore(
+          targetPosition,
+          comparedSkills(p.skills as Record<string, number>) as Record<string, number>
+        )
+      )
       .sort((a, b) => b - a);
 
     const topStarterScore = sortedScores[0] ?? 0;
@@ -449,10 +502,11 @@ export function simulatePlayerAcquisition(
               playerId: input.playerId ?? 999999,
               age: step.age,
               gameWeek: context.currentGameWeek == null ? null : context.currentGameWeek + step.week,
-              skills: milestoneSkills
+              skills: comparedSkills(milestoneSkills as Record<string, number>)
             },
             context.marketTransfers,
-            targetProfile
+            targetProfile,
+            marketValueConfig
           );
     }
 
@@ -465,17 +519,19 @@ export function simulatePlayerAcquisition(
         playerId: input.playerId ?? 999999,
         age: normalizedAge!,
         gameWeek: context.currentGameWeek ?? null,
-        skills: normalizedSkills as SkillSet,
+        skills: comparedSkills(normalizedSkills),
         wage: resolvedWage
       };
 
-      let currentVal = estimateSafeMarketValue(mockPlayerInput, context.marketTransfers, originalProfile);
+      let currentVal = estimateSafeMarketValue(mockPlayerInput, context.marketTransfers, originalProfile, marketValueConfig);
       if (currentVal === null || currentVal <= 0) {
         currentVal = resolvedAmount > 0 ? resolvedAmount : 50000;
       }
 
       const projectSkills = (weeks: number) => {
-        return projectAcquisitionSkills(normalizedSkills, development?.currentTrainingSteps ?? [], weeks) as SkillSet;
+        return comparedSkills(
+          projectAcquisitionSkills(normalizedSkills, development?.currentTrainingSteps ?? [], weeks)
+        );
       };
       const valS1 = estimateSafeMarketValue(
         {
@@ -488,7 +544,8 @@ export function simulatePlayerAcquisition(
           skills: projectSkills(WEEKS_PER_SOKKER_SEASON)
         },
         context.marketTransfers,
-        originalProfile
+        originalProfile,
+        marketValueConfig
       );
       const valS2 = estimateSafeMarketValue(
         {
@@ -501,7 +558,8 @@ export function simulatePlayerAcquisition(
           skills: projectSkills(WEEKS_PER_SOKKER_SEASON * 2)
         },
         context.marketTransfers,
-        originalProfile
+        originalProfile,
+        marketValueConfig
       );
       if (valS1 !== null && valS2 !== null) {
         const proposedSkills = projectAcquisitionSkills(
@@ -516,10 +574,11 @@ export function simulatePlayerAcquisition(
                   context.currentGameWeek != null
                     ? context.currentGameWeek + WEEKS_PER_SOKKER_SEASON * 2
                     : null,
-                skills: proposedSkills as SkillSet
+                skills: comparedSkills(proposedSkills)
               },
               context.marketTransfers,
-              targetProfile
+              targetProfile,
+              marketValueConfig
             )
           : null;
         const wageWeekly = resolvedWage;
@@ -643,19 +702,22 @@ function estimateSafeMarketValue(
 function estimateSafeMarketValueRange(
   playerInput: Parameters<typeof estimatePlayerMarketValue>[0]["player"],
   marketTransfers?: readonly PlayerTransferRecord[],
-  developmentProfile?: DevelopmentProfile | null
+  developmentProfile?: DevelopmentProfile | null,
+  marketValueConfig?: PlayerMarketValueConfig
 ) {
   try {
     if (marketTransfers && marketTransfers.length > 0) {
       const calibrated = calibratePlayerMarketValue(
         { player: playerInput, developmentProfile: developmentProfile ?? undefined },
-        marketTransfers
+        marketTransfers,
+        {},
+        marketValueConfig
       );
       return calibrated.comparableEstimate
         ? calibrated.calibratedValue
         : calibrated.fundamental.estimatedValue;
     }
-    const result = estimatePlayerMarketValue({ player: playerInput });
+    const result = estimatePlayerMarketValue({ player: playerInput }, marketValueConfig);
     return result.estimatedValue ?? null;
   } catch {
     return null;

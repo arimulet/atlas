@@ -113,4 +113,6 @@ export interface PlayerMarketValueConfig {
   maximumDistributionPremium: number;
   maximumDevelopmentPremium: number;
   rangeSpreadByConfidence: Readonly<Record<Confidence, number>>;
+  /** Skills left out of the valuation instead of counting as level zero. */
+  ignoredSkills?: readonly SkillKey[];
 }

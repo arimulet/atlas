@@ -15,13 +15,15 @@ export interface AcquisitionTargetGap {
   priority: DevelopmentPriority;
 }
 
+/** Stamina is optional: without a level it is neither a target nor a reason to reject the plan. */
 export function buildAcquisitionTargetGaps(
   profile: DevelopmentProfile,
   skills: Record<string, number>,
   targetLevels?: Partial<Record<DevelopmentSkill, number>>
 ): AcquisitionTargetGap[] | null {
   const relevant = DEVELOPMENT_PROFILES[profile].relevantSkills;
-  if ([...relevant.map((item) => item.skill), "stamina"].some((skill) => {
+  const hasStamina = skills.stamina !== undefined;
+  if ([...relevant.map((item) => item.skill), ...(hasStamina ? ["stamina"] : [])].some((skill) => {
     const value = skills[skill];
     return value === undefined || !Number.isInteger(value) || value < 0 ||
       value > (skill === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL);
@@ -35,6 +37,13 @@ export function buildAcquisitionTargetGaps(
         ? Math.max(skills[item.skill]!, targetLevels[item.skill]!)
         : item.priority === "primary" ? SQUAD_PLANNING_CONFIG.corePrimarySkillMinimum : item.defaultTargetLevel
     })),
-    { skill: "stamina", priority: "supporting", current: skills.stamina!, target: SQUAD_PLANNING_CONFIG.coreStaminaMinimum }
+    ...(hasStamina
+      ? [{
+          skill: "stamina" as const,
+          priority: "supporting" as const,
+          current: skills.stamina!,
+          target: SQUAD_PLANNING_CONFIG.coreStaminaMinimum
+        }]
+      : [])
   ];
 }
