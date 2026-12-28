@@ -380,7 +380,88 @@ describe("simulatePlayerAcquisition", () => {
   });
 });
 
+describe("excluded skills", () => {
+  const skills = {
+    stamina: 8, pace: 8, technique: 8, passing: 8, keeper: 1, defender: 8, playmaker: 3, striker: 9
+  };
+  const transfers = [8, 8, 9].map((defender, index) => ({
+    transferId: `t-${index}`,
+    playerId: 100 + index,
+    age: 18,
+    transferDate: new Date("2026-12-20T00:00:00Z"),
+    salePrice: 800_000 + index * 50_000,
+    skills: { ...skills, defender, technique: 2, striker: 2 },
+    developmentProfile: "defender" as const,
+    source: "imported" as const
+  }));
+  const context = {
+    financialAssessment: mockFinancialAssessment(),
+    squadDepth: mockSquadDepth(),
+    squadPlanning: mockSquadPlanning(),
+    marketTransfers: transfers
+  };
+
+  it("stops an excluded skill from deciding the position", () => {
+    const considered = simulatePlayerAcquisition(context, { age: 18, skills });
+    const excluded = simulatePlayerAcquisition(context, {
+      age: 18, skills, excludedSkills: ["striker"]
+    });
+
+    expect(considered.input.position).toBe("ATT");
+    expect(excluded.input.position).toBe("DEF");
+  });
+
+  it("finds and prices comparables regardless of the level of the excluded skill", () => {
+    const simulate = (technique: number, excludedSkills: "technique"[]) =>
+      simulatePlayerAcquisition(context, {
+        age: 18, position: "DEF", skills: { ...skills, technique }, excludedSkills
+      });
+
+    const considered = simulate(8, []);
+    const excluded = simulate(8, ["technique"]);
+
+    expect(considered.financial.comparableCount).toBe(0);
+    expect(excluded.financial.comparableCount).toBe(3);
+    expect(excluded.financial.amount).toBeGreaterThanOrEqual(700_000);
+    expect(simulate(17, ["technique"]).financial).toEqual(excluded.financial);
+  });
+
+  it("keeps the excluded skill in the training plan", () => {
+    const result = simulatePlayerAcquisition(context, {
+      age: 18, position: "DEF", skills, excludedSkills: ["technique"]
+    });
+
+    expect(result.input.skills.technique).toBe(8);
+    expect(result.development?.gaps.some((gap) => gap.skill === "technique")).toBe(true);
+  });
+
+  it("ignores the excluded skill when ranking the player against the squad", () => {
+    const squadPlayers = [
+      { playerId: 1, profile: "defender", skills: { ...skills, technique: 17 } }
+    ] as unknown as NonNullable<
+      Parameters<typeof simulatePlayerAcquisition>[0]["squadPlayers"]
+    >;
+    const simulate = (excludedSkills: "technique"[]) =>
+      simulatePlayerAcquisition(
+        { ...context, squadPlayers },
+        { age: 18, position: "DEF", skills, excludedSkills }
+      ).squadFit.projectedHierarchy;
+
+    expect(simulate([])).not.toBe("starter");
+    expect(simulate(["technique"])).toBe("starter");
+  });
+});
+
 describe("inferPositionFromSkills", () => {
+  it("ignores excluded skills and never returns their position", () => {
+    const skills = { pace: 17, technique: 8, passing: 8, keeper: 1, defender: 2, playmaker: 2, striker: 9 };
+
+    expect(inferPositionFromSkills(skills, ["striker"])).toBe("DEF");
+    expect(inferPositionFromSkills(skills, ["striker", "defender"])).toBe("MID");
+    expect(inferPositionFromSkills(skills, ["defender", "playmaker", "striker"])).toBe("GK");
+    expect(inferPositionFromSkills({ defender: 0, striker: 0 }, ["playmaker"])).toBe("DEF");
+  });
+
   it("infers GK when keeper skill is dominant and >= 4", () => {
     expect(inferPositionFromSkills({ keeper: 10, defender: 1, playmaker: 1, striker: 1 })).toBe(
       "GK"

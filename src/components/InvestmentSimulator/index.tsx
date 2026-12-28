@@ -7,7 +7,7 @@ import { formatMoney } from "@/app/formatters";
 import { formatSokkerSkill, skillLevelLabelEn } from "@/app/view-models/skill-level-label";
 import { DevelopmentResults } from "./DevelopmentResults";
 import { PositionBadge } from "@/components/PositionBadge";
-import { inferPositionFromSkills } from "@atlas/domain";
+import { inferPositionFromSkills, type SkillKey } from "@atlas/domain";
 import { MAX_SKILL_LEVEL, MAX_STAMINA_LEVEL } from "../../domain/training/constants";
 import type { FinancialStrategyState } from "@/app/features/financialStrategy/useFinancialStrategy";
 
@@ -41,6 +41,7 @@ const MANUAL_SKILL_COLUMNS = [
   ]
 ] as const;
 
+const POSITION_SKILLS: readonly SkillKey[] = ["keeper", "defender", "playmaker", "striker"];
 
 function Section({
   title,
@@ -113,7 +114,10 @@ export function InvestmentSimulator({
     striker: 8
   });
 
-  const calculatedPosition = inferPositionFromSkills(skills);
+  const [excludedSkills, setExcludedSkills] = useState<readonly SkillKey[]>([]);
+
+  const calculatedPosition = inferPositionFromSkills(skills, excludedSkills);
+  const hasPositionSkill = POSITION_SKILLS.some((skill) => !excludedSkills.includes(skill));
 
   const handleSearchPlayer = async () => {
     const id = Number(playerIdInput);
@@ -143,6 +147,13 @@ export function InvestmentSimulator({
     const num = Math.max(0, Math.min(maximum, Number(value) || 0));
     discardSimulation();
     setSkills((prev) => ({ ...prev, [key]: num }));
+  };
+
+  const handleSkillToggle = (key: SkillKey) => {
+    discardSimulation();
+    setExcludedSkills((prev) =>
+      prev.includes(key) ? prev.filter((skill) => skill !== key) : [...prev, key]
+    );
   };
 
   const runSimulation = async (
@@ -180,7 +191,8 @@ export function InvestmentSimulator({
       await runSimulation({
         position: calculatedPosition,
         age: Number(age) || 18,
-        skills
+        skills,
+        excludedSkills
       });
     }
   };
@@ -342,19 +354,33 @@ export function InvestmentSimulator({
               </div>
 
               <div className="atlas-finances-simulator-manual-skills-col">
-                <span className="atlas-finances-simulator-skills-title">Skills (0 to 18; stamina 0 to 11)</span>
+                <span className="atlas-finances-simulator-skills-title">Skills (0 to 18; stamina 0 to 11). Uncheck a skill to leave it out of the comparison.</span>
                 <div className="atlas-finances-simulator-skills-columns">
                   {MANUAL_SKILL_COLUMNS.map((col, colIdx) => (
                     <dl key={colIdx} className="atlas-finances-simulator-skills-list">
                       {col.map(({ label, key }) => {
                         const val = skills[key] ?? 0;
                         const levelLabel = skillLevelLabelEn(val) ?? "tragic";
+                        const isExcluded = excludedSkills.includes(key);
                         return (
-                          <div key={key} className="atlas-finances-simulator-skill-row">
-                            <dt className="atlas-finances-simulator-skill-name">{label}</dt>
+                          <div
+                            key={key}
+                            className={`atlas-finances-simulator-skill-row${isExcluded ? " is-excluded" : ""}`}
+                          >
+                            <dt className="atlas-finances-simulator-skill-name">
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={!isExcluded}
+                                  onChange={() => handleSkillToggle(key)}
+                                />
+                                {label}
+                              </label>
+                            </dt>
                             <dd className="atlas-finances-simulator-skill-control">
                               <input
                                 type="number"
+                                aria-label={`${label} level`}
                                 min="0"
                                 max={key === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL}
                                 value={val}
@@ -374,12 +400,19 @@ export function InvestmentSimulator({
               </div>
             </div>
 
+            {hasPositionSkill ? null : (
+              <p className="atlas-finances-simulator-lookup-msg is-note" role="alert">
+                <Info size={14} /> Keep at least one of keeper, defending, playmaking or scoring
+                checked.
+              </p>
+            )}
+
             <div className="atlas-finances-simulator-submit-row">
               <button
                 type="button"
                 className="atlas-finances-simulator-submit-btn"
                 onClick={handleSimulate}
-                disabled={financialStrategy.isSimulatingAcquisition}
+                disabled={financialStrategy.isSimulatingAcquisition || !hasPositionSkill}
               >
                 {financialStrategy.isSimulatingAcquisition
                   ? "Simulating impact..."

@@ -562,6 +562,26 @@
     color: var(--atlas-text-secondary);
     font-size: 0.8rem;
     font-weight: 500;
+
+    label {
+      align-items: center;
+      cursor: pointer;
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      accent-color: var(--atlas-accent);
+      cursor: pointer;
+      margin: 0;
+    }
+  }
+
+  .atlas-finances-simulator-skill-row.is-excluded {
+    .atlas-finances-simulator-skill-name label,
+    .atlas-finances-simulator-skill-control {
+      opacity: 0.5;
+    }
   }
 
   .atlas-finances-simulator-skill-control {
