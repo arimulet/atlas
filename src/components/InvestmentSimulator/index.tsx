@@ -9,7 +9,7 @@ import { DevelopmentResults } from "./DevelopmentResults";
 import { PositionPresets } from "./PositionPresets";
 import { PositionBadge } from "@/components/PositionBadge";
 import { inferPositionFromSkills, type SkillKey } from "@atlas/domain";
-import { MAX_SKILL_LEVEL, MAX_STAMINA_LEVEL } from "../../domain/training/constants";
+import { MAX_SKILL_LEVEL } from "../../domain/training/constants";
 import type { FinancialStrategyState } from "@/app/features/financialStrategy/useFinancialStrategy";
 
 const SOKKER_SKILL_COLUMNS = [
@@ -29,7 +29,6 @@ const SOKKER_SKILL_COLUMNS = [
 
 const MANUAL_SKILL_COLUMNS = [
   [
-    { label: "Stamina", key: "stamina" },
     { label: "Pace", key: "pace" },
     { label: "Technique", key: "technique" },
     { label: "Passing", key: "passing" }
@@ -105,7 +104,6 @@ export function InvestmentSimulator({
   // Manual Form fields
   const [age, setAge] = useState("18");
   const [skills, setSkills] = useState<Record<string, number>>({
-    stamina: 8,
     pace: 8,
     technique: 8,
     passing: 8,
@@ -144,8 +142,7 @@ export function InvestmentSimulator({
   };
 
   const handleSkillChange = (key: string, value: string) => {
-    const maximum = key === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL;
-    const num = Math.max(0, Math.min(maximum, Number(value) || 0));
+    const num = Math.max(0, Math.min(MAX_SKILL_LEVEL, Number(value) || 0));
     discardSimulation();
     setSkills((prev) => ({ ...prev, [key]: num }));
   };
@@ -341,70 +338,74 @@ export function InvestmentSimulator({
           </div>
         ) : (
           <div className="atlas-finances-simulator-manual-mode">
-            <div className="atlas-finances-simulator-manual-columns">
-              <div className="atlas-finances-simulator-manual-profile-col">
-                <label className="atlas-finances-simulator-age-field">
-                  <span>Age</span>
-                  <input
-                    type="number"
-                    min="15"
-                    max="40"
-                    value={age}
-                    onChange={(e) => {
-                      discardSimulation();
-                      setAge(e.target.value);
-                    }}
-                    placeholder="18"
-                  />
-                </label>
-              </div>
-
-              <div className="atlas-finances-simulator-manual-skills-col">
-                <PositionPresets excludedSkills={excludedSkills} onChange={handlePresetChange} />
-                <span className="atlas-finances-simulator-skills-title">Skills (0 to 18; stamina 0 to 11). Uncheck a skill to leave it out of the comparison.</span>
-                <div className="atlas-finances-simulator-skills-columns">
-                  {MANUAL_SKILL_COLUMNS.map((col, colIdx) => (
-                    <dl key={colIdx} className="atlas-finances-simulator-skills-list">
-                      {col.map(({ label, key }) => {
-                        const val = skills[key] ?? 0;
-                        const levelLabel = skillLevelLabelEn(val) ?? "tragic";
-                        const isExcluded = excludedSkills.includes(key);
-                        return (
-                          <div
-                            key={key}
-                            className={`atlas-finances-simulator-skill-row${isExcluded ? " is-excluded" : ""}`}
-                          >
-                            <dt className="atlas-finances-simulator-skill-name">
-                              <label>
-                                <input
-                                  type="checkbox"
-                                  checked={!isExcluded}
-                                  onChange={() => handleSkillToggle(key)}
-                                />
-                                {label}
-                              </label>
-                            </dt>
-                            <dd className="atlas-finances-simulator-skill-control">
+            <div className="atlas-finances-simulator-manual-skills-col">
+              <PositionPresets excludedSkills={excludedSkills} onChange={handlePresetChange} />
+              <span className="atlas-finances-simulator-skills-title">Skills (0 to 18). Uncheck a skill to leave it out of the comparison.</span>
+              <div className="atlas-finances-simulator-skills-columns">
+                {MANUAL_SKILL_COLUMNS.map((col, colIdx) => (
+                  <dl key={colIdx} className="atlas-finances-simulator-skills-list">
+                    {colIdx === 0 ? (
+                      <div className="atlas-finances-simulator-skill-row">
+                        <dt className="atlas-finances-simulator-skill-name">
+                          <label htmlFor="simulator-manual-age">Age</label>
+                        </dt>
+                        <dd className="atlas-finances-simulator-skill-control">
+                          <input
+                            id="simulator-manual-age"
+                            type="number"
+                            min="15"
+                            max="40"
+                            value={age}
+                            onChange={(e) => {
+                              discardSimulation();
+                              setAge(e.target.value);
+                            }}
+                            placeholder="18"
+                            className="atlas-finances-simulator-skill-number-input"
+                          />
+                          <span className="atlas-finances-simulator-skill-level-label">years</span>
+                        </dd>
+                      </div>
+                    ) : null}
+                    {col.map(({ label, key }) => {
+                      const val = skills[key] ?? 0;
+                      const levelLabel = skillLevelLabelEn(val) ?? "tragic";
+                      const isExcluded = excludedSkills.includes(key);
+                      return (
+                        <div
+                          key={key}
+                          className={`atlas-finances-simulator-skill-row${isExcluded ? " is-excluded" : ""}`}
+                        >
+                          <dt className="atlas-finances-simulator-skill-name">
+                            <label>
                               <input
-                                type="number"
-                                aria-label={`${label} level`}
-                                disabled={isExcluded}
-                                min="0"
-                                max={key === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL}
-                                value={val}
-                                onChange={(e) => handleSkillChange(key, e.target.value)}
-                                className="atlas-finances-simulator-skill-number-input"
+                                type="checkbox"
+                                checked={!isExcluded}
+                                onChange={() => handleSkillToggle(key)}
                               />
-                              <span className="atlas-finances-simulator-skill-level-label">
-                                ({levelLabel})
-                              </span>
-                            </dd>
-                          </div>
-                        );
-                      })}
-                    </dl>
-                  ))}
-                </div>
+                              {label}
+                            </label>
+                          </dt>
+                          <dd className="atlas-finances-simulator-skill-control">
+                            <input
+                              type="number"
+                              aria-label={`${label} level`}
+                              disabled={isExcluded}
+                              min="0"
+                              max={MAX_SKILL_LEVEL}
+                              value={val}
+                              onChange={(e) => handleSkillChange(key, e.target.value)}
+                              className="atlas-finances-simulator-skill-number-input"
+                            />
+                            <span className="atlas-finances-simulator-skill-level-label">
+                              ({levelLabel})
+                            </span>
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                ))}
               </div>
             </div>
 

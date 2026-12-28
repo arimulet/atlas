@@ -7,7 +7,6 @@ import {
 export const PRESET_POSITIONS: readonly AcquisitionPosition[] = ["GK", "DEF", "MID", "ATT"];
 
 const MANUAL_ENTRY_SKILLS: readonly SkillKey[] = [
-  "stamina",
   "pace",
   "technique",
   "passing",
@@ -17,11 +16,10 @@ const MANUAL_ENTRY_SKILLS: readonly SkillKey[] = [
   "striker"
 ];
 
-/** Stamina stays in every preset because the development plan needs its level. */
 export function getPresetExcludedSkills(position: AcquisitionPosition): SkillKey[] {
   const { relevantSkills } = DEVELOPMENT_PROFILES[ACQUISITION_POSITION_PROFILES[position]];
   return MANUAL_ENTRY_SKILLS.filter(
-    (skill) => skill !== "stamina" && !relevantSkills.some((item) => item.skill === skill)
+    (skill) => !relevantSkills.some((item) => item.skill === skill)
   );
 }
 

@@ -474,43 +474,6 @@
     font-weight: 600;
   }
 
-  .atlas-finances-simulator-manual-columns {
-    align-items: start;
-    display: grid;
-    gap: 36px;
-    grid-template-columns: 140px 1fr;
-    margin-top: 4px;
-
-    @media (max-width: 768px) {
-      gap: 20px;
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .atlas-finances-simulator-manual-profile-col {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .atlas-finances-simulator-age-field {
-    color: var(--atlas-text-secondary);
-    display: flex;
-    flex-direction: column;
-    font-size: 0.74rem;
-    gap: 6px;
-
-    input {
-      background: var(--atlas-surface-hover);
-      border: 1px solid var(--atlas-border);
-      border-radius: var(--atlas-radius-sm);
-      color: var(--atlas-text);
-      font: inherit;
-      font-size: 0.84rem;
-      max-width: 120px;
-      padding: 7px 10px;
-    }
-  }
-
   .atlas-finances-simulator-manual-skills-col {
     display: flex;
     flex-direction: column;
