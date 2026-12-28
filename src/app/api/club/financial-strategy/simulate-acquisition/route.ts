@@ -21,6 +21,20 @@ const simulateAcquisitionInputSchema = z
     position: z.string().optional().nullable(),
     observedPosition: z.string().optional().nullable(),
     skills: z.record(z.string(), z.number()).optional().nullable(),
+    excludedSkills: z
+      .array(
+        z.enum([
+          "stamina",
+          "pace",
+          "technique",
+          "passing",
+          "keeper",
+          "defender",
+          "playmaker",
+          "striker"
+        ])
+      )
+      .optional(),
     name: z.string().optional().nullable(),
     playerId: z.number().optional().nullable()
   })
@@ -33,6 +47,7 @@ const simulateAcquisitionInputSchema = z
     age: data.age ?? null,
     position: data.position ?? data.observedPosition ?? null,
     skills: data.skills ?? {},
+    excludedSkills: data.excludedSkills ?? [],
     name: data.name ?? null,
     playerId: data.playerId ?? null
   }));

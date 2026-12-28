@@ -221,6 +221,40 @@ describe("buildAcquisitionDevelopmentPlan", () => {
     expect(projectAcquisitionSkills({ defender: 9, pace: 8 }, steps, 8)).toEqual({ defender: 10, pace: 9 });
   });
 
+  it("plans the same training and Core date when stamina is unknown", () => {
+    const input = {
+      playerId: 1, age: 18, profile: "defender" as const, trainingSkill: "defender",
+      skills: { defender: 12, pace: 12, technique: 10, passing: 10 }
+    };
+    const direct = (plan: ReturnType<typeof buildAcquisitionDevelopmentPlan>) =>
+      plan?.steps.map(({ skill, level, week }) => ({ skill, level, week }));
+
+    const plan = buildAcquisitionDevelopmentPlan(input);
+    const reference = buildAcquisitionDevelopmentPlan({
+      ...input, skills: { ...input.skills, stamina: 5 }
+    });
+
+    expect(plan?.steps.length).toBeGreaterThan(0);
+    expect(direct(plan)).toEqual(direct(reference));
+    expect(plan?.coreWeek).toBe(reference?.coreWeek);
+    expect(plan?.gaps.some((gap) => gap.skill === "stamina")).toBe(false);
+    expect(
+      plan?.steps.some((step) => step.residualChanges.some((change) => change.skill === "stamina"))
+    ).toBe(false);
+  });
+
+  it("treats an unknown stamina as sufficient for the current role", () => {
+    const skills = { defender: 17, pace: 17, technique: 14, passing: 13 };
+    const roleWith = (stamina?: number) =>
+      buildAcquisitionDevelopmentPlan({
+        playerId: 1, age: 24, profile: "defender", trainingSkill: null,
+        skills: stamina === undefined ? skills : { ...skills, stamina }
+      })?.currentRole;
+
+    expect(roleWith()).toBe(roleWith(11));
+    expect(roleWith()).not.toBe(roleWith(3));
+  });
+
   it("keeps the actual role separate when other Core skills are ready but stamina is low", () => {
     const plan = buildAcquisitionDevelopmentPlan({
       playerId: 1,

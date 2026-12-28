@@ -168,7 +168,11 @@ export function buildAcquisitionDevelopmentPlan(input: {
   };
   const projection = makeProjection(target);
   const skillState = { ...input.skills };
-  const currentRole = assessSquadRole(player).role;
+  // An unknown stamina level is assumed sufficient, as in the Core projection.
+  const currentRole = assessSquadRole({
+    ...player,
+    skills: { stamina: SQUAD_PLANNING_CONFIG.coreStaminaMinimum, ...input.skills }
+  }).role;
   const projectedRole = (age: number) =>
     assessSquadRole({
       ...player,
