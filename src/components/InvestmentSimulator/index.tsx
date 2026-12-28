@@ -6,6 +6,7 @@ import { CheckCircle2, Info, Search, Sliders } from "lucide-react";
 import { formatMoney } from "@/app/formatters";
 import { formatSokkerSkill, skillLevelLabelEn } from "@/app/view-models/skill-level-label";
 import { DevelopmentResults } from "./DevelopmentResults";
+import { PositionPresets } from "./PositionPresets";
 import { PositionBadge } from "@/components/PositionBadge";
 import { inferPositionFromSkills, type SkillKey } from "@atlas/domain";
 import { MAX_SKILL_LEVEL, MAX_STAMINA_LEVEL } from "../../domain/training/constants";
@@ -154,6 +155,11 @@ export function InvestmentSimulator({
     setExcludedSkills((prev) =>
       prev.includes(key) ? prev.filter((skill) => skill !== key) : [...prev, key]
     );
+  };
+
+  const handlePresetChange = (nextExcludedSkills: readonly SkillKey[]) => {
+    discardSimulation();
+    setExcludedSkills(nextExcludedSkills);
   };
 
   const runSimulation = async (
@@ -354,6 +360,7 @@ export function InvestmentSimulator({
               </div>
 
               <div className="atlas-finances-simulator-manual-skills-col">
+                <PositionPresets excludedSkills={excludedSkills} onChange={handlePresetChange} />
                 <span className="atlas-finances-simulator-skills-title">Skills (0 to 18; stamina 0 to 11). Uncheck a skill to leave it out of the comparison.</span>
                 <div className="atlas-finances-simulator-skills-columns">
                   {MANUAL_SKILL_COLUMNS.map((col, colIdx) => (
@@ -381,6 +388,7 @@ export function InvestmentSimulator({
                               <input
                                 type="number"
                                 aria-label={`${label} level`}
+                                disabled={isExcluded}
                                 min="0"
                                 max={key === "stamina" ? MAX_STAMINA_LEVEL : MAX_SKILL_LEVEL}
                                 value={val}
