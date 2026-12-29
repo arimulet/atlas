@@ -10,10 +10,8 @@ export interface ActionQueuePlayer {
   id: string;
   name: string;
   countryName: string | null;
+  position: string | null;
 }
-
-export type ActionQueueDestination =
-  { kind: "player"; playerId: string } | { kind: "view"; view: ActionQueueView };
 
 export interface ActionQueueItem {
   id: string;
@@ -27,7 +25,8 @@ export interface ActionQueueItem {
   financialImpact: string[];
   profile: string | null;
   players: ActionQueuePlayer[];
-  destination: ActionQueueDestination;
+  /** Module to open when the action has no player to link to. */
+  destinationView: ActionQueueView | null;
 }
 
 export interface CreateActionQueueInput {
@@ -54,13 +53,14 @@ export function createActionQueueItems({
   squadPlanning,
   financialRecommendations
 }: CreateActionQueueInput): ActionQueueItem[] {
-  const squadItems = squadPlanning ? createSquadActionQueueItems(squadPlanning) : [];
+  const players = createActionPlayerIndex(squadPlanning);
+  const squadItems = squadPlanning ? createSquadActionQueueItems(squadPlanning, players) : [];
   const financialItems = financialRecommendations
     .filter(
       (recommendation) =>
         recommendation.type !== "maintain_position" && recommendation.type !== "monitor"
     )
-    .map(createFinancialActionQueueItem);
+    .map((recommendation) => createFinancialActionQueueItem(recommendation, players));
 
   return [...squadItems, ...financialItems].sort(compareActionQueueItems);
 }
@@ -83,18 +83,26 @@ export function groupActionQueueItems(
     .filter((group) => group.items.length > 0);
 }
 
-function createSquadActionQueueItems(planning: SquadPlanningBundle): ActionQueueItem[] {
-  const players = new Map(
-    planning.assessment.depthPlayers.map((player) => [
+function createActionPlayerIndex(
+  planning: SquadPlanningBundle | null
+): ReadonlyMap<string, ActionQueuePlayer> {
+  return new Map(
+    (planning?.assessment.depthPlayers ?? []).map((player) => [
       String(player.playerId),
       {
         id: String(player.playerId),
         name: player.playerName || `Player ${player.playerId}`,
-        countryName: player.countryName ?? null
+        countryName: player.countryName ?? null,
+        position: player.profile ?? null
       }
     ])
   );
+}
 
+function createSquadActionQueueItems(
+  planning: SquadPlanningBundle,
+  players: ReadonlyMap<string, ActionQueuePlayer>
+): ActionQueueItem[] {
   return createSquadPriorityActionsViewModel(planning)
     .filter((recommendation) => recommendation.type !== "monitor")
     .map((recommendation) => {
@@ -103,10 +111,10 @@ function createSquadActionQueueItems(planning: SquadPlanningBundle): ActionQueue
           players.get(playerId) ?? {
             id: playerId,
             name: `Player ${playerId}`,
-            countryName: null
+            countryName: null,
+            position: null
           }
       );
-      const primaryPlayerId = recommendation.targetPlayerId ?? recommendation.playerIds[0] ?? null;
 
       return {
         id: `squad-${recommendation.id}`,
@@ -120,22 +128,21 @@ function createSquadActionQueueItems(planning: SquadPlanningBundle): ActionQueue
         financialImpact: [],
         profile: recommendation.profileLabel,
         players: actionPlayers,
-        destination: primaryPlayerId
-          ? { kind: "player", playerId: primaryPlayerId }
-          : { kind: "view", view: "squad" }
+        destinationView: actionPlayers.length > 0 ? null : "squad"
       };
     });
 }
 
 function createFinancialActionQueueItem(
-  recommendation: FinancialRecommendationViewModel
+  recommendation: FinancialRecommendationViewModel,
+  playerIndex: ReadonlyMap<string, ActionQueuePlayer>
 ): ActionQueueItem {
   const players = recommendation.playerIds.map((playerId, index) => ({
     id: String(playerId),
     name: recommendation.playerNames[index] ?? `Player ${playerId}`,
-    countryName: null
+    countryName: playerIndex.get(String(playerId))?.countryName ?? null,
+    position: playerIndex.get(String(playerId))?.position ?? null
   }));
-  const primaryPlayerId = players[0]?.id ?? null;
 
   return {
     id: `finance-${recommendation.id}`,
@@ -149,9 +156,7 @@ function createFinancialActionQueueItem(
     financialImpact: recommendation.financialImpact,
     profile: recommendation.profile,
     players,
-    destination: primaryPlayerId
-      ? { kind: "player", playerId: primaryPlayerId }
-      : { kind: "view", view: "finances" }
+    destinationView: players.length > 0 ? null : "finances"
   };
 }
 

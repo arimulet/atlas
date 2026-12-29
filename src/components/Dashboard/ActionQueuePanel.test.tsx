@@ -24,19 +24,21 @@ describe("ActionQueuePanel", () => {
     expect(html).not.toContain("Action 6");
   });
 
-  it("renders player and module CTAs and reports unavailable sources without hiding actions", () => {
+  it("renders module CTAs only for actions without players and reports unavailable sources without hiding actions", () => {
     const html = renderToStaticMarkup(
       <ActionQueuePanel
         financialStatus="error"
         items={[
           createAction({
             id: "player-action",
-            players: [{ id: "42", name: "Action Player", countryName: "Argentina" }],
-            destination: { kind: "player", playerId: "42" }
+            players: [
+              { id: "42", name: "Action Player", countryName: "Argentina", position: "defender" }
+            ],
+            destinationView: null
           }),
           createAction({
             id: "squad-action",
-            destination: { kind: "view", view: "squad" }
+            destinationView: "squad"
           })
         ]}
         onNavigateToView={vi.fn()}
@@ -45,10 +47,35 @@ describe("ActionQueuePanel", () => {
       />
     );
 
-    expect(html).toContain("View player");
+    expect(html).not.toContain("View player");
     expect(html).toContain("View First Team");
     expect(html).toContain("financial strategy is unavailable.");
     expect(html).toContain("Action Player");
+  });
+
+  it("shows the position badge before the player and the confidence as a badge", () => {
+    const html = renderAction({
+      profile: "Defender",
+      players: [{ id: "42", name: "Action Player", countryName: null, position: "defender" }],
+      destinationView: null
+    });
+
+    expect(html.match(/atlas-position-badge--/g)).toHaveLength(1);
+    expect(html.indexOf(">DEF<")).toBeGreaterThan(-1);
+    expect(html.indexOf(">DEF<")).toBeLessThan(html.indexOf("Action Player"));
+    expect(html).toContain("atlas-action-queue__confidence is-high");
+  });
+
+  it("keeps the target position visible when it differs from the player's or has no player", () => {
+    const reprofile = renderAction({
+      profile: "Defender",
+      players: [{ id: "42", name: "Action Player", countryName: null, position: "midfielder" }],
+      destinationView: null
+    });
+
+    expect(reprofile).toContain(">DEF<");
+    expect(reprofile).toContain(">MID<");
+    expect(renderAction({ profile: "Forward" })).toContain(">ATT<");
   });
 
   it("renders the empty state after available sources return no actions", () => {
@@ -65,6 +92,18 @@ describe("ActionQueuePanel", () => {
     expect(html).toContain("No active actions.");
   });
 });
+
+function renderAction(overrides: Partial<ActionQueueItem>): string {
+  return renderToStaticMarkup(
+    <ActionQueuePanel
+      financialStatus="ready"
+      items={[createAction(overrides)]}
+      onNavigateToView={vi.fn()}
+      onSelectPlayer={vi.fn()}
+      squadStatus="ready"
+    />
+  );
+}
 
 function createActions(count: number): ActionQueueItem[] {
   return Array.from({ length: count }, (_, index) =>
@@ -89,7 +128,7 @@ function createAction(overrides: Partial<ActionQueueItem> = {}): ActionQueueItem
     financialImpact: [],
     profile: null,
     players: [],
-    destination: { kind: "view", view: "finances" },
+    destinationView: "finances",
     ...overrides
   };
 }

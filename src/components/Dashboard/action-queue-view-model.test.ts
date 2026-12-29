@@ -56,7 +56,7 @@ describe("createActionQueueItems", () => {
     expect(items).toEqual([]);
   });
 
-  it("preserves action context and routes player and module destinations", () => {
+  it("preserves action context and links to a module only without players", () => {
     const [squadItem, financialItem] = createActionQueueItems({
       squadPlanning: createSquadPlanning([
         createSquadRecommendation({
@@ -79,18 +79,18 @@ describe("createActionQueueItems", () => {
     expect(squadItem).toMatchObject({
       source: "squad",
       players: [
-        { id: "11", name: "Current Player" },
-        { id: "22", name: "Target Player", countryName: "Argentina" }
+        { id: "11", name: "Current Player", position: "midfielder" },
+        { id: "22", name: "Target Player", countryName: "Argentina", position: "forward" }
       ],
       reasons: ["Target Player is the strongest internal candidate."],
-      destination: { kind: "player", playerId: "22" }
+      destinationView: null
     });
     expect(financialItem).toMatchObject({
       source: "finance",
       profile: "Forward",
       financialImpact: ["Estimated commitment: $100,000"],
       reasons: ["Investment capacity is available"],
-      destination: { kind: "view", view: "finances" }
+      destinationView: "finances"
     });
   });
 });
@@ -127,8 +127,8 @@ function createSquadPlanning(recommendations: unknown[]): SquadPlanningBundle {
   return {
     assessment: {
       depthPlayers: [
-        { playerId: 11, playerName: "Current Player", countryName: "Chile" },
-        { playerId: 22, playerName: "Target Player", countryName: "Argentina" }
+        { playerId: 11, playerName: "Current Player", countryName: "Chile", profile: "midfielder" },
+        { playerId: 22, playerName: "Target Player", countryName: "Argentina", profile: "forward" }
       ]
     },
     recommendations: { recommendations }
