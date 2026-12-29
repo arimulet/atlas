@@ -9,11 +9,13 @@ export const SQUAD_DEPTH_PROFILE_ORDER: readonly DevelopmentProfile[] = [
 ];
 
 // Club planning targets; these can later be supplied from club settings.
+// `minimum` covers the starting lineup and `principal` is the full first team. Players in
+// advanced training or formation take their own places on top of the principal ones.
 export const SQUAD_PLANNING_QUOTAS = {
-  goalkeeper: { principal: 1, advanced: 0, formation: 1 },
-  defender: { principal: 6, advanced: 3, formation: 0 },
-  midfielder: { principal: 6, advanced: 4, formation: 0 },
-  forward: { principal: 3, advanced: 3, formation: 0 }
+  goalkeeper: { minimum: 1, principal: 1, advanced: 0, formation: 1 },
+  defender: { minimum: 5, principal: 6, advanced: 3, formation: 0 },
+  midfielder: { minimum: 4, principal: 6, advanced: 4, formation: 0 },
+  forward: { minimum: 2, principal: 3, advanced: 3, formation: 0 }
 } as const;
 
 export const SQUAD_PROFILE_REQUIREMENTS: readonly SquadProfileRequirement[] =
@@ -21,7 +23,7 @@ export const SQUAD_PROFILE_REQUIREMENTS: readonly SquadProfileRequirement[] =
     const quota = SQUAD_PLANNING_QUOTAS[profile as keyof typeof SQUAD_PLANNING_QUOTAS];
     return {
       profile,
-      minimum: quota.principal,
+      minimum: quota.minimum,
       ideal: quota.principal,
       maximum: quota.principal + quota.advanced + quota.formation
     };
