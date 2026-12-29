@@ -91,25 +91,24 @@ function createProfileRecommendation(
   const candidates = findInternalCandidates(assessment, players, config);
   const horizon = determineActionHorizon(assessment);
   const futureGap = hasFutureGap(assessment);
-  const hasOverstock = assessment.status === "overstocked";
-  const hasCongestion = hasReason(assessment, "development_congestion");
   const dependency = assessment.dependencyRisk;
   const successionNeedsAction =
     assessment.succession.successionRequired && assessment.succession.coverageStatus !== "covered";
 
-  if (hasOverstock || hasCongestion) {
+  if (assessment.status === "overstocked") {
     return createReduceDepthRecommendation(assessment, players, horizon);
   }
 
   if (horizon === "current" && currentDepthIsBelowMinimum(assessment)) {
-    if (candidates.length > 0) {
+    const developable = findCandidatesBelowStrongLevel(candidates, config);
+    if (developable.length > 0) {
       return createInternalRecommendation(
         "develop_internal",
         assessment,
-        candidates,
+        developable,
         horizon,
         "critical",
-        [currentDepthReason(assessment), internalCandidateReason(candidates[0]!.playerId)]
+        [currentDepthReason(assessment), internalCandidateReason(developable[0]!.playerId)]
       );
     }
 
@@ -233,8 +232,10 @@ function createReprofileRecommendations(
     .map((target) => {
       const candidate = players
         .filter((player) =>
-          overstocked.some((source) =>
-            isPrimaryPlayerForProfile(player, source.profile, source.current.playerIds)
+          overstocked.some(
+            (source) =>
+              source.profile !== target.profile &&
+              isPrimaryPlayerForProfile(player, source.profile, source.current.playerIds)
           )
         )
         .map((player) => ({ player, score: explicitProfileScore(player, target.profile) }))
@@ -302,17 +303,6 @@ function createReduceDepthRecommendation(
   const excess = assessment.requirement.maximum
     ? Math.max(1, Math.ceil(assessment.current.availablePlayers - assessment.requirement.maximum))
     : 1;
-  const congestion = hasReason(assessment, "development_congestion")
-    ? Math.max(
-        1,
-        Math.ceil(
-          assessment.mediumTerm.prospects +
-            assessment.mediumTerm.developingOptions -
-            assessment.requirement.ideal
-        )
-      )
-    : 0;
-  const numberOfCandidates = Math.max(excess, congestion);
   const reductionPlayerIds = [
     ...new Set([...assessment.current.playerIds, ...assessment.succession.outgoingPlayers])
   ];
@@ -320,7 +310,7 @@ function createReduceDepthRecommendation(
     .map((playerId) => players.find((player) => player.playerId === playerId))
     .filter((player): player is SquadDepthPlayer => player !== undefined)
     .sort(compareReductionCandidates)
-    .slice(0, numberOfCandidates);
+    .slice(0, excess);
   const reasons: SquadPlanningReason[] = [];
   if (assessment.requirement.maximum !== undefined) {
     reasons.push({
@@ -485,6 +475,16 @@ function findInternalCandidates(
     )
     .sort((left, right) => compareCandidateEntries(left, right))
     .map((entry) => entry.candidate);
+}
+
+/** Leaves out players who already count toward the minimum and puts the closest ones first. */
+function findCandidatesBelowStrongLevel(
+  candidates: readonly SquadPlanningCandidate[],
+  config: SquadPlanningRecommendationConfig
+): SquadPlanningCandidate[] {
+  return candidates
+    .filter((candidate) => (candidate.currentContribution ?? 0) < config.strongOptionThreshold)
+    .sort((left, right) => (right.currentContribution ?? 0) - (left.currentContribution ?? 0));
 }
 
 function findLateSuccessor(

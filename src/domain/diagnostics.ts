@@ -1,4 +1,5 @@
 import { SUPPORTED_SKILLS } from "./constants.js";
+import { SQUAD_PLANNING_QUOTAS } from "./squadPlanning/depth-constants.js";
 import type {
   AvailabilityStatus,
   DataTraceKind,
@@ -87,10 +88,10 @@ const ORIGINAL_ASSET_VALUE_THRESHOLD = 1_200_000;
 const ORIGINAL_HIGH_ASSET_VALUE_THRESHOLD = 2_400_000;
 
 const minimumPlayersByRole: Partial<Record<PlayerRole, number>> = {
-  goalkeeper: 1,
-  defender: 3,
-  midfielder: 3,
-  striker: 2
+  goalkeeper: SQUAD_PLANNING_QUOTAS.goalkeeper.minimum,
+  defender: SQUAD_PLANNING_QUOTAS.defender.minimum,
+  midfielder: SQUAD_PLANNING_QUOTAS.midfielder.minimum,
+  striker: SQUAD_PLANNING_QUOTAS.forward.minimum
 };
 
 const roleAliases: Record<string, PlayerRole> = {

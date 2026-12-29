@@ -98,6 +98,8 @@ export interface SquadPlanningRecommendations {
 
 export interface SquadPlanningRecommendationConfig {
   internalCandidateThreshold: number;
+  /** Current level from which a player counts toward the minimum depth. */
+  strongOptionThreshold: number;
   reprofileSuitabilityThreshold: number;
   reprofileAdvantageMargin: number;
   dependencyHighGap: number;

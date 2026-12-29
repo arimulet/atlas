@@ -79,6 +79,15 @@ describe("squad depth analysis", () => {
     expect(profiles).not.toContain("winger");
   });
 
+  it("requires the starting lineup as the minimum depth of each position", () => {
+    expect(SQUAD_PROFILE_REQUIREMENTS).toEqual([
+      { profile: "goalkeeper", minimum: 1, ideal: 1, maximum: 2 },
+      { profile: "defender", minimum: 5, ideal: 6, maximum: 9 },
+      { profile: "midfielder", minimum: 4, ideal: 6, maximum: 10 },
+      { profile: "forward", minimum: 2, ideal: 3, maximum: 6 }
+    ]);
+  });
+
   it("classifies a profile with healthy current and future depth as balanced", () => {
     const assessment = analyze([
       player({
