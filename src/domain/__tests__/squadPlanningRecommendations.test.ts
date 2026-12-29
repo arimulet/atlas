@@ -332,7 +332,7 @@ describe("squad planning recommendations", () => {
     ).toBe(true);
   });
 
-  it("detects prospect congestion once the minimum depth is covered", () => {
+  it("reduces depth only when the profile exceeds its maximum", () => {
     const strongPlayers = [1, 2].map((playerId) =>
       player({ playerId, currentContributionScore: 0.8, futureContributionScore: 0.8 })
     );
@@ -345,13 +345,18 @@ describe("squad planning recommendations", () => {
         futureContributionScore: 0.6
       })
     );
-    const result = recommend(
-      [...strongPlayers, ...prospects],
-      [{ ...forwardRequirement, maximum: 6 }]
-    );
+    const recommendWithMaximum = (maximum: number) =>
+      recommendationFor(
+        recommend([...strongPlayers, ...prospects], [{ ...forwardRequirement, maximum }])
+      );
 
-    expect(recommendationFor(result)).toMatchObject({ type: "reduce_depth" });
-    expect(recommendationFor(result).reasons).toContainEqual({ type: "development_congestion" });
+    expect(recommendWithMaximum(6).type).not.toBe("reduce_depth");
+    expect(recommendWithMaximum(5)).toMatchObject({ type: "reduce_depth", playerIds: [3] });
+    expect(recommendWithMaximum(5).reasons).toContainEqual({
+      type: "profile_overstocked",
+      count: 6,
+      maximum: 5
+    });
   });
 
   it("suggests a valid reprofile only from explicit alternate profile evidence", () => {

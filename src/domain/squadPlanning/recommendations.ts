@@ -91,14 +91,11 @@ function createProfileRecommendation(
   const candidates = findInternalCandidates(assessment, players, config);
   const horizon = determineActionHorizon(assessment);
   const futureGap = hasFutureGap(assessment);
-  const hasOverstock = assessment.status === "overstocked";
-  const hasCongestion = hasReason(assessment, "development_congestion");
   const dependency = assessment.dependencyRisk;
   const successionNeedsAction =
     assessment.succession.successionRequired && assessment.succession.coverageStatus !== "covered";
 
-  // Prospects do not cover the minimum, so a short profile can be congested at the same time.
-  if (hasOverstock || (hasCongestion && !currentDepthIsBelowMinimum(assessment))) {
+  if (assessment.status === "overstocked") {
     return createReduceDepthRecommendation(assessment, players, horizon);
   }
 
@@ -305,17 +302,6 @@ function createReduceDepthRecommendation(
   const excess = assessment.requirement.maximum
     ? Math.max(1, Math.ceil(assessment.current.availablePlayers - assessment.requirement.maximum))
     : 1;
-  const congestion = hasReason(assessment, "development_congestion")
-    ? Math.max(
-        1,
-        Math.ceil(
-          assessment.mediumTerm.prospects +
-            assessment.mediumTerm.developingOptions -
-            assessment.requirement.ideal
-        )
-      )
-    : 0;
-  const numberOfCandidates = Math.max(excess, congestion);
   const reductionPlayerIds = [
     ...new Set([...assessment.current.playerIds, ...assessment.succession.outgoingPlayers])
   ];
@@ -323,7 +309,7 @@ function createReduceDepthRecommendation(
     .map((playerId) => players.find((player) => player.playerId === playerId))
     .filter((player): player is SquadDepthPlayer => player !== undefined)
     .sort(compareReductionCandidates)
-    .slice(0, numberOfCandidates);
+    .slice(0, excess);
   const reasons: SquadPlanningReason[] = [];
   if (assessment.requirement.maximum !== undefined) {
     reasons.push({
