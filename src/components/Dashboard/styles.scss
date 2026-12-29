@@ -216,12 +216,12 @@
 }
 
 .atlas-action-queue__players {
-  align-items: center;
+  align-items: flex-start;
   color: var(--atlas-text-muted);
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   font-size: 0.72rem;
-  gap: 5px 8px;
+  gap: 5px;
   margin-top: 9px;
 }
 
