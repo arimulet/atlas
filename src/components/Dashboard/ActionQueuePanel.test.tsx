@@ -66,6 +66,25 @@ describe("ActionQueuePanel", () => {
     expect(html).toContain("atlas-action-queue__confidence is-high");
   });
 
+  it("shows how close a player is to counting after the name", () => {
+    const html = renderAction({
+      profile: "Defender",
+      players: [
+        {
+          id: "42",
+          name: "Action Player",
+          countryName: null,
+          position: "defender",
+          readiness: { tone: "close", label: "Close · 70%" }
+        }
+      ],
+      destinationView: null
+    });
+
+    expect(html).toContain("atlas-action-queue__readiness is-close");
+    expect(html.indexOf("Close · 70%")).toBeGreaterThan(html.indexOf("Action Player"));
+  });
+
   it("keeps the target position visible when it differs from the player's or has no player", () => {
     const reprofile = renderAction({
       profile: "Defender",

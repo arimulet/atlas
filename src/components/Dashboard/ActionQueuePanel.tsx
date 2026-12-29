@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SQUAD_DEPTH_CONFIG } from "@atlas/domain";
 import type { DashboardStatus } from "@/app/types";
 import type { FinancialStrategyState } from "@/app/features/financialStrategy/useFinancialStrategy";
 import { PlayerLink } from "@/components/PlayerLink";
@@ -107,6 +108,10 @@ export function ActionQueuePanel({
   );
 }
 
+const READINESS_EXPLANATION = `Current level for the position. Players count toward the minimum from ${Math.round(
+  SQUAD_DEPTH_CONFIG.strongOptionThreshold * 100
+)}%.`;
+
 interface ActionQueueCardProps {
   item: ActionQueueItem;
   onSelectPlayer: (playerId: string) => void;
@@ -158,6 +163,14 @@ function ActionQueueCard({ item, onSelectPlayer, onNavigateToView }: ActionQueue
               >
                 {player.name}
               </PlayerLink>
+              {player.readiness ? (
+                <span
+                  className={`atlas-action-queue__readiness is-${player.readiness.tone}`}
+                  title={READINESS_EXPLANATION}
+                >
+                  {player.readiness.label}
+                </span>
+              ) : null}
             </span>
           ))}
         </div>

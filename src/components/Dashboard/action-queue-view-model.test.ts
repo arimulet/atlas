@@ -93,6 +93,35 @@ describe("createActionQueueItems", () => {
       destinationView: "finances"
     });
   });
+
+  it("marks how close each player is in development actions and keeps their order", () => {
+    const candidate = (playerId: number, currentRole: string, currentContribution: number) => ({
+      playerId,
+      currentRole,
+      currentContribution,
+      confidence: "high"
+    });
+    const [item] = createActionQueueItems({
+      squadPlanning: createSquadPlanning([
+        createSquadRecommendation({
+          type: "develop_internal",
+          playerIds: [11, 22, 33],
+          candidates: [
+            candidate(33, "rotation", 0.75),
+            candidate(22, "depth", 0.698),
+            candidate(11, "prospect", 0.51)
+          ]
+        })
+      ]),
+      financialRecommendations: []
+    });
+
+    expect(item?.players.map((player) => [player.id, player.readiness])).toEqual([
+      ["33", { tone: "ready", label: "Ready · 75%" }],
+      ["22", { tone: "close", label: "Close · 70%" }],
+      ["11", { tone: "far", label: "Prospect · 51%" }]
+    ]);
+  });
 });
 
 describe("action queue visibility", () => {

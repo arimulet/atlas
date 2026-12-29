@@ -231,6 +231,24 @@
   gap: 6px;
 }
 
+.atlas-action-queue__readiness {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--atlas-text-muted);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 2px 5px;
+}
+
+.atlas-action-queue__readiness.is-ready {
+  color: var(--semantic-success-text);
+}
+
+.atlas-action-queue__readiness.is-close {
+  color: var(--semantic-warning-text);
+}
+
 .atlas-action-queue__confidence {
   border: 1px solid currentColor;
   border-radius: 4px;
