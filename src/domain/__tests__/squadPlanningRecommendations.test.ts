@@ -332,17 +332,22 @@ describe("squad planning recommendations", () => {
     ).toBe(true);
   });
 
-  it("detects prospect congestion", () => {
+  it("detects prospect congestion once the minimum depth is covered", () => {
+    const strongPlayers = [1, 2].map((playerId) =>
+      player({ playerId, currentContributionScore: 0.8, futureContributionScore: 0.8 })
+    );
+    const prospects = [3, 4, 5, 6].map((playerId) =>
+      player({
+        playerId,
+        role: "prospect",
+        lifecycle: "prospect",
+        currentContributionScore: 0.35,
+        futureContributionScore: 0.6
+      })
+    );
     const result = recommend(
-      Array.from({ length: 5 }, (_, index) =>
-        player({
-          playerId: index + 1,
-          role: "prospect",
-          lifecycle: "prospect",
-          currentContributionScore: 0.35,
-          futureContributionScore: 0.6
-        })
-      )
+      [...strongPlayers, ...prospects],
+      [{ ...forwardRequirement, maximum: 6 }]
     );
 
     expect(recommendationFor(result)).toMatchObject({ type: "reduce_depth" });
@@ -390,6 +395,33 @@ describe("squad planning recommendations", () => {
       type: "compatible_reprofile_candidate",
       playerId: 1,
       targetProfile: "midfielder"
+    });
+  });
+
+  it("develops prospects instead of reprofiling them to the position they already have", () => {
+    const strong = { currentContributionScore: 0.85, futureContributionScore: 0.85 };
+    const prospect = {
+      role: "prospect" as const,
+      lifecycle: "prospect" as const,
+      currentContributionScore: 0.3,
+      futureContributionScore: 0.9
+    };
+    const result = recommend(
+      [
+        player({ playerId: 1, ...strong }),
+        player({ playerId: 2, ...prospect }),
+        player({ playerId: 3, ...prospect }),
+        player({ playerId: 4, ...prospect })
+      ],
+      [{ profile: "forward", minimum: 2, ideal: 2, maximum: 6 }]
+    );
+
+    const recommendation = recommendationFor(result);
+    expect(recommendation).toMatchObject({ type: "develop_internal", priority: "critical" });
+    expect(recommendation.reasons).toContainEqual({
+      type: "current_depth_below_minimum",
+      current: 1,
+      minimum: 2
     });
   });
 

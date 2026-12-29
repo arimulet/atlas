@@ -97,7 +97,8 @@ function createProfileRecommendation(
   const successionNeedsAction =
     assessment.succession.successionRequired && assessment.succession.coverageStatus !== "covered";
 
-  if (hasOverstock || hasCongestion) {
+  // Prospects do not cover the minimum, so a short profile can be congested at the same time.
+  if (hasOverstock || (hasCongestion && !currentDepthIsBelowMinimum(assessment))) {
     return createReduceDepthRecommendation(assessment, players, horizon);
   }
 
@@ -233,8 +234,10 @@ function createReprofileRecommendations(
     .map((target) => {
       const candidate = players
         .filter((player) =>
-          overstocked.some((source) =>
-            isPrimaryPlayerForProfile(player, source.profile, source.current.playerIds)
+          overstocked.some(
+            (source) =>
+              source.profile !== target.profile &&
+              isPrimaryPlayerForProfile(player, source.profile, source.current.playerIds)
           )
         )
         .map((player) => ({ player, score: explicitProfileScore(player, target.profile) }))
