@@ -1,12 +1,13 @@
 import { useState } from "react";
+import { SQUAD_DEPTH_CONFIG } from "@atlas/domain";
 import type { DashboardStatus } from "@/app/types";
 import type { FinancialStrategyState } from "@/app/features/financialStrategy/useFinancialStrategy";
 import { PlayerLink } from "@/components/PlayerLink";
+import { normalizePositionCode, PositionBadge } from "@/components/PositionBadge";
 import {
   ACTION_QUEUE_INITIAL_LIMIT,
   groupActionQueueItems,
   visibleActionQueueItems,
-  type ActionQueueDestination,
   type ActionQueueItem,
   type ActionQueueView
 } from "./action-queue-view-model";
@@ -107,6 +108,10 @@ export function ActionQueuePanel({
   );
 }
 
+const READINESS_EXPLANATION = `Current level for the position. Players count toward the minimum from ${Math.round(
+  SQUAD_DEPTH_CONFIG.strongOptionThreshold * 100
+)}%.`;
+
 interface ActionQueueCardProps {
   item: ActionQueueItem;
   onSelectPlayer: (playerId: string) => void;
@@ -114,9 +119,12 @@ interface ActionQueueCardProps {
 }
 
 function ActionQueueCard({ item, onSelectPlayer, onNavigateToView }: ActionQueueCardProps) {
-  const handleOpenDestination = () => {
-    openActionDestination(item.destination, onSelectPlayer, onNavigateToView);
-  };
+  const { destinationView } = item;
+  // Reprofile actions target a position other than the one the player has today.
+  const hasPlayerInTargetPosition = item.players.some(
+    (player) =>
+      normalizePositionCode(player.position ?? item.profile) === normalizePositionCode(item.profile)
+  );
 
   return (
     <article className={`atlas-action-queue__card is-${item.priority}`}>
@@ -127,11 +135,15 @@ function ActionQueueCard({ item, onSelectPlayer, onNavigateToView }: ActionQueue
         <span className={`atlas-dashboard-planning-badge is-${item.priority}`}>
           {item.priority}
         </span>
-        <span>{item.confidence} confidence</span>
+        <span className={`atlas-action-queue__confidence is-${item.confidence.toLowerCase()}`}>
+          {item.confidence} confidence
+        </span>
       </div>
       <h4>{item.title}</h4>
       <p>{item.description}</p>
-      {item.profile ? <span className="atlas-action-queue__profile">{item.profile}</span> : null}
+      {item.profile && !hasPlayerInTargetPosition ? (
+        <PositionBadge position={item.profile} />
+      ) : null}
       {item.financialImpact.length > 0 ? (
         <div className="atlas-dashboard-financial-impact">
           {item.financialImpact.map((impact) => (
@@ -141,16 +153,25 @@ function ActionQueueCard({ item, onSelectPlayer, onNavigateToView }: ActionQueue
       ) : null}
       {item.players.length > 0 ? (
         <div className="atlas-action-queue__players">
-          <span>Players:</span>
           {item.players.map((player) => (
-            <PlayerLink
-              countryName={player.countryName}
-              key={player.id}
-              onSelectPlayer={onSelectPlayer}
-              playerId={player.id}
-            >
-              {player.name}
-            </PlayerLink>
+            <span className="atlas-action-queue__player" key={player.id}>
+              <PositionBadge position={player.position ?? item.profile} />
+              <PlayerLink
+                countryName={player.countryName}
+                onSelectPlayer={onSelectPlayer}
+                playerId={player.id}
+              >
+                {player.name}
+              </PlayerLink>
+              {player.readiness ? (
+                <span
+                  className={`atlas-action-queue__readiness is-${player.readiness.tone}`}
+                  title={READINESS_EXPLANATION}
+                >
+                  {player.readiness.label}
+                </span>
+              ) : null}
+            </span>
           ))}
         </div>
       ) : null}
@@ -164,27 +185,15 @@ function ActionQueueCard({ item, onSelectPlayer, onNavigateToView }: ActionQueue
           </ul>
         </details>
       ) : null}
-      <button className="atlas-action-queue__cta" onClick={handleOpenDestination} type="button">
-        {destinationLabel(item.destination)}
-      </button>
+      {destinationView ? (
+        <button
+          className="atlas-action-queue__cta"
+          onClick={() => onNavigateToView(destinationView)}
+          type="button"
+        >
+          {destinationView === "squad" ? "View First Team" : "View Finances"}
+        </button>
+      ) : null}
     </article>
   );
-}
-
-function openActionDestination(
-  destination: ActionQueueDestination,
-  onSelectPlayer: (playerId: string) => void,
-  onNavigateToView: (view: ActionQueueView) => void
-): void {
-  if (destination.kind === "player") {
-    onSelectPlayer(destination.playerId);
-    return;
-  }
-
-  onNavigateToView(destination.view);
-}
-
-function destinationLabel(destination: ActionQueueDestination): string {
-  if (destination.kind === "player") return "View player";
-  return destination.view === "squad" ? "View First Team" : "View Finances";
 }
