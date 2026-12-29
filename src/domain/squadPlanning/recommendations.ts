@@ -100,14 +100,15 @@ function createProfileRecommendation(
   }
 
   if (horizon === "current" && currentDepthIsBelowMinimum(assessment)) {
-    if (candidates.length > 0) {
+    const developable = findCandidatesBelowStrongLevel(candidates, config);
+    if (developable.length > 0) {
       return createInternalRecommendation(
         "develop_internal",
         assessment,
-        candidates,
+        developable,
         horizon,
         "critical",
-        [currentDepthReason(assessment), internalCandidateReason(candidates[0]!.playerId)]
+        [currentDepthReason(assessment), internalCandidateReason(developable[0]!.playerId)]
       );
     }
 
@@ -474,6 +475,16 @@ function findInternalCandidates(
     )
     .sort((left, right) => compareCandidateEntries(left, right))
     .map((entry) => entry.candidate);
+}
+
+/** Leaves out players who already count toward the minimum and puts the closest ones first. */
+function findCandidatesBelowStrongLevel(
+  candidates: readonly SquadPlanningCandidate[],
+  config: SquadPlanningRecommendationConfig
+): SquadPlanningCandidate[] {
+  return candidates
+    .filter((candidate) => (candidate.currentContribution ?? 0) < config.strongOptionThreshold)
+    .sort((left, right) => (right.currentContribution ?? 0) - (left.currentContribution ?? 0));
 }
 
 function findLateSuccessor(

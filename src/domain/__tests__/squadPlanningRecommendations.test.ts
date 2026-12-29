@@ -507,6 +507,26 @@ describe("squad planning recommendations", () => {
     expect(new Set(reasons).size).toBe(reasons.length);
   });
 
+  it("lists only the players below the strong level, closest first", () => {
+    const candidate = (playerId: number, currentContributionScore: number) =>
+      player({
+        playerId,
+        role: "developing",
+        currentContributionScore,
+        futureContributionScore: 0.85
+      });
+    const result = recommend(
+      [candidate(1, 0.75), candidate(2, 0.5), candidate(3, 0.7), candidate(4, 0.66)],
+      [{ ...forwardRequirement, minimum: 3, ideal: 4, maximum: 5 }]
+    );
+
+    expect(recommendationFor(result)).toMatchObject({
+      type: "develop_internal",
+      targetPlayerId: 3,
+      candidates: [{ playerId: 3 }, { playerId: 4 }, { playerId: 2 }]
+    });
+  });
+
   it("ranks internal candidates deterministically", () => {
     const result = recommend([
       player({ playerId: 1, currentContributionScore: 0.2, futureContributionScore: 0.2 }),
@@ -527,7 +547,7 @@ describe("squad planning recommendations", () => {
     ]);
 
     expect(recommendationFor(result).type).toBe("develop_internal");
-    expect(recommendationFor(result).targetPlayerId).toBe(2);
+    expect(recommendationFor(result).targetPlayerId).toBe(3);
   });
 
   it("prioritizes a transition player as a depth-reduction candidate", () => {
