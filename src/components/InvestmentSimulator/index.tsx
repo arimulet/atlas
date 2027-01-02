@@ -76,6 +76,7 @@ export function InvestmentSimulator({
   const [loadedPlayer, setLoadedPlayer] = useState<{
     playerId: number;
     name: string;
+    countryName: string | null;
     age: number | null;
     position: string | null;
     skills: Record<string, number>;
@@ -442,6 +443,7 @@ export function InvestmentSimulator({
         <div className="atlas-finances-simulator-results">
           <DevelopmentResults
             result={result}
+            countryName={tab === "id" ? (loadedPlayer?.countryName ?? null) : null}
             currentGameWeek={financialStrategy.currentGameWeek}
             onRecalculateTargets={financialStrategy.recalculateAcquisitionTargets}
             isRecalculating={financialStrategy.isSimulatingAcquisition}

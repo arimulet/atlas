@@ -426,6 +426,15 @@ describe("excluded skills", () => {
     expect(simulate(17, ["technique"]).financial).toEqual(excluded.financial);
   });
 
+  it("returns the sales behind the fee and the skills that were compared", () => {
+    const { financial } = simulatePlayerAcquisition(context, {
+      age: 18, position: "DEF", skills, excludedSkills: ["technique"]
+    });
+
+    expect(financial.comparables).toHaveLength(financial.comparableCount);
+    expect(financial.comparedSkills).toEqual(["defender", "pace", "passing"]);
+  });
+
   it("keeps the excluded skill in the training plan", () => {
     const result = simulatePlayerAcquisition(context, {
       age: 18, position: "DEF", skills, excludedSkills: ["technique"]

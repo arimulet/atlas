@@ -13,6 +13,7 @@ import type { CapitalAllocationReason, InvestmentSafetyAssessment } from "./capi
 import { assessInvestmentSafety } from "./capital-allocation.js";
 import type { SquadDepthAnalysis, SquadDepthPlayer } from "../squadPlanning/depth-types.js";
 import type { SquadPlanningRecommendations } from "../squadPlanning/recommendation-types.js";
+import { DEVELOPMENT_PROFILES } from "../playerDevelopment/profiles.js";
 import type { DevelopmentProfile } from "../playerDevelopment/types.js";
 import {
   estimatePlayerMarketValue,
@@ -20,7 +21,7 @@ import {
   type PlayerMarketValueConfig
 } from "../playerMarketValue/index.js";
 import { calibratePlayerMarketValue } from "../playerMarketValue/calibration.js";
-import type { PlayerTransferRecord } from "../playerMarketValue/calibration-types.js";
+import type { MarketComparable, PlayerTransferRecord } from "../playerMarketValue/calibration-types.js";
 import { ACQUISITION_POSITION_PROFILES, type AcquisitionPosition } from "./acquisition-targets.js";
 
 export interface PlayerAcquisitionSimulationInput {
@@ -93,6 +94,10 @@ export interface PlayerAcquisitionSimulationResult {
     comparableConfidence: "high" | "medium" | "low" | null;
     comparablePriceLow: number | null;
     comparablePriceHigh: number | null;
+    /** Sales behind the estimated fee, most similar first. */
+    comparables: MarketComparable[];
+    /** Skills that decide how similar a sale is, most important first. */
+    comparedSkills: SkillKey[];
     isWageEstimated: boolean;
     postInvestmentCash: number | null;
     postInvestmentStatus: FinancialPositionStatus;
@@ -295,6 +300,7 @@ export function simulatePlayerAcquisition(
   let comparableConfidence: "high" | "medium" | "low" | null = null;
   let comparablePriceLow: number | null = null;
   let comparablePriceHigh: number | null = null;
+  let comparables: MarketComparable[] = [];
 
   if (input.amount !== undefined && input.amount !== null && Number(input.amount) > 0) {
     resolvedAmount = Math.max(0, Number(input.amount));
@@ -329,6 +335,7 @@ export function simulatePlayerAcquisition(
         comparableConfidence = calibration.comparableEstimate.confidence;
         comparablePriceLow = calibration.comparableEstimate.priceDispersion.low;
         comparablePriceHigh = calibration.comparableEstimate.priceDispersion.high;
+        comparables = calibration.comparableEstimate.comparables;
       } else if (calibration.calibratedValue && calibration.calibratedValue.expected > 0) {
         resolvedAmount = calibration.calibratedValue.expected;
         marketPriceSource = "market_calibration";
@@ -657,6 +664,8 @@ export function simulatePlayerAcquisition(
       comparableConfidence,
       comparablePriceLow,
       comparablePriceHigh,
+      comparables,
+      comparedSkills: listComparedSkills(originalProfile, excludedSkills),
       isWageEstimated,
       postInvestmentCash,
       postInvestmentStatus: financialSafety.postInvestmentStatus,
@@ -691,6 +700,16 @@ export function simulatePlayerAcquisition(
     development,
     roi: roiResult
   };
+}
+
+function listComparedSkills(
+  profile: DevelopmentProfile | null,
+  excludedSkills: readonly SkillKey[]
+): SkillKey[] {
+  if (!profile) return [];
+  return DEVELOPMENT_PROFILES[profile].relevantSkills
+    .map(({ skill }) => skill)
+    .filter((skill) => skill !== "stamina" && !excludedSkills.includes(skill));
 }
 
 function estimateSafeMarketValue(
