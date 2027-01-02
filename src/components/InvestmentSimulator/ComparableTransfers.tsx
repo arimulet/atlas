@@ -7,6 +7,7 @@ import {
   formatSaleWeek,
   ValuationConfidence
 } from "@/app/features/marketValue/MarketValueDetails";
+import { CountryNameFlag } from "@/components/CountryNameFlag";
 import { confidenceLabel, formatMarketMoney } from "@/app/view-models/market-value-view-model";
 
 const INITIAL_VISIBLE_COMPARABLES = 5;
@@ -32,7 +33,13 @@ const SAFETY_LABELS: Record<InvestmentSafety, string> = {
 };
 
 interface ComparableTransfersProps {
-  player: { name: string | null; age: number | null; skills: Record<string, number> };
+  player: {
+    name: string | null;
+    /** Unknown for a player entered by hand. */
+    countryName: string | null;
+    age: number | null;
+    skills: Record<string, number>;
+  };
   /** Null when no comparable sale backs a price. */
   estimatedFee: number | null;
   safety: InvestmentSafety;
@@ -70,6 +77,7 @@ export function ComparableTransfers({
       <div className="atlas-finances-simulator-comparables__summary">
         <div className="atlas-finances-simulator-comparables__player">
           <strong>
+            {player.countryName ? <CountryNameFlag countryName={player.countryName} /> : null}
             {player.name ?? "Simulated player"}
             {player.age === null ? null : <small>{player.age} y/o</small>}
           </strong>

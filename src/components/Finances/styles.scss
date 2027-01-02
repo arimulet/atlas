@@ -1060,14 +1060,17 @@
     @media (max-width: 768px) { grid-column: 1 / -1; }
 
     > strong {
+      align-items: center;
       color: var(--atlas-text);
+      display: flex;
+      flex-wrap: wrap;
       font-size: 0.98rem;
+      gap: 8px;
     }
     small {
       color: var(--atlas-text-secondary);
       font-size: 0.78rem;
       font-weight: 400;
-      margin-left: 8px;
     }
     dl {
       display: flex;

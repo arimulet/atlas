@@ -31,11 +31,13 @@ function MarginAmount({ amount, currency }: { amount: number | null; currency: s
 
 export function DevelopmentResults({
   result,
+  countryName,
   currentGameWeek,
   onRecalculateTargets,
   isRecalculating
 }: {
   result: Result;
+  countryName: string | null;
   currentGameWeek: number | null;
   onRecalculateTargets: FinancialStrategyState["recalculateAcquisitionTargets"];
   isRecalculating: boolean;
@@ -107,7 +109,7 @@ export function DevelopmentResults({
         )}
       </div>
       <ComparableTransfers
-        player={result.input}
+        player={{ ...result.input, countryName }}
         estimatedFee={hasComparablePrice ? result.financial.amount : null}
         safety={result.financial.safety}
         comparables={result.financial.comparables}

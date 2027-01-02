@@ -24,10 +24,14 @@ function createSale(index: number, defender = 12): MarketComparable {
   };
 }
 
-function renderCard(comparables: MarketComparable[], estimatedFee: number | null = 4500): string {
+function renderCard(
+  comparables: MarketComparable[],
+  estimatedFee: number | null = 4500,
+  countryName: string | null = null
+): string {
   return renderToStaticMarkup(
     <ComparableTransfers
-      player={{ name: null, age: 21, skills: { defender: 12, pace: 11, striker: 9 } }}
+      player={{ name: null, countryName, age: 21, skills: { defender: 12, pace: 11, striker: 9 } }}
       estimatedFee={estimatedFee}
       safety="aggressive"
       comparables={comparables}
@@ -59,6 +63,13 @@ describe("ComparableTransfers", () => {
     expect(html).toContain("Show 2 more");
     expect(html).toContain("7 sales");
     expect(html).toContain("7,000");
+  });
+
+  it("shows the flag before the name only when the country is known", () => {
+    const html = renderCard([createSale(1)], 4500, "Polska");
+
+    expect(html).toMatch(/alt="Bandera de Polska"[^>]*>Simulated player/);
+    expect(renderCard([createSale(1)])).not.toContain("Bandera");
   });
 
   it("keeps the player and explains the missing price without comparable sales", () => {
