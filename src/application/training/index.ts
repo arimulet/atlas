@@ -224,13 +224,34 @@ const DOMAIN_PLAYER_SKILLS: readonly PlayerSkill[] = [
 ];
 const DEFAULT_TRIAL_ADVANCED_PROJECTED_INTENSITY = 100;
 
+// Snapshots to read when looking for the values that came before the current ones.
+const VALUE_CHANGE_SNAPSHOT_LOOKBACK = 4;
+
 // Caches and invalidation are managed in ./cache.ts
+
+/**
+ * Returns the player values of the newest earlier snapshot that differs from the latest one.
+ * Sokker starts a new week before it updates values, so consecutive snapshots can be identical.
+ */
+function findPreviousPlayerValues(snapshots: readonly PersistedSnapshot[]): Map<number, number> {
+  const latestPlayers = snapshots.at(-1)?.players ?? [];
+
+  for (const snapshot of snapshots.slice(0, -1).reverse()) {
+    const values = new Map(snapshot.players.map((player) => [player.playerId, player.value]));
+    const hasChanges = latestPlayers.some((player) => {
+      const value = values.get(player.playerId);
+      return value !== undefined && value !== player.value;
+    });
+    if (hasChanges) return values;
+  }
+
+  return new Map();
+}
 
 function buildTrainingPageFromLoadedData(
   club: PersistedClub, snapshots: PersistedSnapshot[], history: PersistedPlayerTrainingWeek[], persistedPlayers: PersistedPlayer[]
 ) {
   const latestSnapshot = snapshots.at(-1) ?? null;
-  const previousSnapshot = snapshots.at(-2) ?? null;
   const latestByPlayer = new Map<number, (typeof history)[number]>();
   const persistedPlayerById = new Map(persistedPlayers.map((player) => [player.playerId, player]));
 
@@ -244,12 +265,7 @@ function buildTrainingPageFromLoadedData(
     talentByPlayer.set(h.playerId, estimateTalentFromTrainingHistory(h));
   }
 
-  const previousPlayerValues = new Map(
-    previousSnapshot?.players.map((previousPlayer) => [
-      previousPlayer.playerId,
-      previousPlayer.value
-    ]) ?? []
-  );
+  const previousPlayerValues = findPreviousPlayerValues(snapshots);
 
   const training: TrainingPageData = {
     snapshotId: latestSnapshot?.id ?? null,
@@ -291,7 +307,7 @@ export async function getTrainingPageData(clubId: ClubId): Promise<TrainingPageD
     }
 
     const [snapshots, history, persistedPlayers] = await Promise.all([
-      snapshotRepository.findLatestNByClub(club.clubId, 2),
+      snapshotRepository.findLatestNByClub(club.clubId, VALUE_CHANGE_SNAPSHOT_LOOKBACK),
       trainingWeekRepository.listByClub(club.clubId),
       playerRepository.listByClub(club.clubId)
     ]);
@@ -384,13 +400,13 @@ export async function getPlayerTrainingData(clubId: ClubId, playerId: number, in
   const club = await clubRepository.findById(clubId.toString());
   if (!club) throw new Error(`Club not found: ${clubId}`);
   const [snapshots, history, persistedPlayer] = await Promise.all([
-    snapshotRepository.findLatestNByPlayer(club.clubId, playerId, 2),
+    snapshotRepository.findLatestNByClub(club.clubId, VALUE_CHANGE_SNAPSHOT_LOOKBACK),
     trainingWeekRepository.listByPlayer(club.clubId, playerId),
     playerRepository.findByPlayerId({ clubId: club.clubId, playerId })
   ]);
   const latest = snapshots.at(-1);
   const player = latest?.players.find((item) => item.playerId === playerId);
-  const previous = snapshots.at(-2)?.players.find((item) => item.playerId === playerId);
+  const previousValue = findPreviousPlayerValues(snapshots).get(playerId) ?? null;
   const histories = includeTalent ? buildTrainingHistories(history) : [];
   const talent = histories[0] ? estimateTalentFromTrainingHistory(histories[0]) : null;
   const latestReport = history.at(-1);
@@ -399,7 +415,7 @@ export async function getPlayerTrainingData(clubId: ClubId, playerId: number, in
     snapshotId: latest?.id ?? null,
     snapshotDate: latest?.snapshotDate.toISOString().slice(0, 10) ?? null,
     configuration: club.training,
-    players: player ? [mapPlayer(player, previous?.value ?? null, latestByPlayer, talent, persistedPlayer)] : [],
+    players: player ? [mapPlayer(player, previousValue, latestByPlayer, talent, persistedPlayer)] : [],
     history
   };
 }
