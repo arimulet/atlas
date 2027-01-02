@@ -17,20 +17,6 @@ function formatAmount(amount: number | null, currency: string | null): string {
   return amount === null ? "—" : formatMoney({ amount, currency, isComplete: true });
 }
 
-function MetricGrid({ metrics }: { metrics: Array<[string, string, string]> }) {
-  return (
-    <div className="atlas-finances-metric-grid">
-      {metrics.map(([label, value, meta]) => (
-        <div className="atlas-finances-metric" key={label}>
-          <span>{label}</span>
-          <strong>{value}</strong>
-          <small>{meta}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function MarginAmount({ amount, currency }: { amount: number | null; currency: string | null }) {
   const className =
     amount === null || amount === 0 ? undefined : amount > 0 ? "is-profit" : "is-loss";
@@ -59,65 +45,11 @@ export function DevelopmentResults({
   const { development: plan, roi } = result.talentScenarios[talentScenario];
   const skillSnapshots = buildProjectedSkillSnapshots(result.input.skills, plan?.steps ?? []);
   const hasComparablePrice = result.financial.marketPriceSource === "market_comparables";
-  const coreCost = !hasComparablePrice
-    ? null
-    : plan?.coreWeek === null || plan?.coreWeek === undefined
-      ? null
-      : result.financial.amount + result.financial.weeklyWage * plan.coreWeek;
   return (
     <>
-      <div className="atlas-finances-simulator-fit-grid">
-        {result.financial.marketPriceSource === "market_comparables" ? (
-          <div className="atlas-finances-simulator-result-card is-financial">
-            <div className="atlas-finances-simulator-result-header">
-              <h3>Financial Feasibility</h3>
-              <span className={`atlas-finances-simulator-chip is-${result.financial.safety}`}>
-                {result.financial.safetyFormatted}
-              </span>
-            </div>
-            <MetricGrid
-              metrics={[
-                [
-                  "Estimated Transfer Fee",
-                  result.financial.amountFormatted,
-                  result.financial.marketPriceSource === "market_comparables"
-                    ? `Derived from ${result.financial.comparableCount} market transfers`
-                    : result.financial.marketPriceSource === "market_calibration"
-                      ? "Calibrated against market transfers"
-                      : result.financial.marketPriceSource === "user_specified"
-                        ? "Specified investment fee"
-                        : "Fundamental market valuation"
-                ],
-                [
-                  "Projected Weekly Payroll",
-                  result.financial.projectedWeeklyPayrollFormatted,
-                  result.financial.weeklyWageFormatted
-                    ? `+${result.financial.weeklyWageFormatted}/wk added (${result.financial.isWageEstimated ? "est." : "known"})`
-                    : "No wage increase"
-                ],
-                [
-                  "Post-deal cash",
-                  result.financial.postInvestmentCashFormatted,
-                  result.financial.postInvestmentCash !== null &&
-                  result.financial.postInvestmentCash < 0
-                    ? "Shortfall: the fee exceeds current cash"
-                    : "Remaining treasury"
-                ],
-                ["Investment safety", result.financial.safetyFormatted, "Risk classification"]
-              ]}
-            />
-          </div>
-        ) : (
-          <div className="atlas-finances-simulator-result-card is-financial">
-            <div className="atlas-finances-simulator-result-header">
-              <h3>Financial Feasibility</h3>
-            </div>
-            <p className="atlas-finances-panel__note">
-              Financial impact unavailable without comparable transfer prices.
-            </p>
-          </div>
-        )}
-
+      <div
+        className={`atlas-finances-simulator-fit-grid${hasComparablePrice && roi ? "" : " is-single"}`}
+      >
         <div className="atlas-finances-simulator-result-card is-squad">
           <div className="atlas-finances-simulator-result-header">
             <h3>Squad Fit & Depth</h3>
@@ -134,47 +66,6 @@ export function DevelopmentResults({
               {result.squadFit.headline}
             </strong>
             <p>{result.squadFit.description}</p>
-          </div>
-        </div>
-      </div>
-      {hasComparablePrice ? (
-        <ComparableTransfers
-          player={result.input}
-          estimatedFee={result.financial.amount}
-          comparables={result.financial.comparables}
-          comparedSkills={result.financial.comparedSkills}
-          confidence={result.financial.comparableConfidence ?? "low"}
-          currency={result.currency}
-        />
-      ) : null}
-      <div
-        className={`atlas-finances-simulator-fit-grid${hasComparablePrice && roi ? "" : " is-single"}`}
-      >
-        <div className="atlas-finances-simulator-result-card is-overview">
-          <div className="atlas-finances-simulator-result-header">
-            <h3>Decision overview</h3>
-          </div>
-          <div className="atlas-finances-metric-grid">
-            <div className="atlas-finances-metric">
-              <span>Path to Core</span>
-              <strong>
-                {plan?.coreWeek != null
-                  ? `${plan.coreWeek} weeks`
-                  : plan
-                    ? "Not determined in projection"
-                    : "Unavailable"}
-              </strong>
-              <small>
-                {plan?.coreAge != null
-                  ? `Estimated age: ${plan.coreAge} · assumes sufficient stamina`
-                  : "Incomplete or uncertain"}
-              </small>
-            </div>
-            <div className="atlas-finances-metric">
-              <span>Cost to Core</span>
-              <strong>{money(coreCost)}</strong>
-              <small>Purchase and estimated wages</small>
-            </div>
           </div>
         </div>
         {hasComparablePrice && roi && (
@@ -215,6 +106,15 @@ export function DevelopmentResults({
           </div>
         )}
       </div>
+      <ComparableTransfers
+        player={result.input}
+        estimatedFee={hasComparablePrice ? result.financial.amount : null}
+        safety={result.financial.safety}
+        comparables={result.financial.comparables}
+        comparedSkills={result.financial.comparedSkills}
+        confidence={result.financial.comparableConfidence ?? "low"}
+        currency={result.currency}
+      />
       <div className="atlas-finances-simulator-result-card is-development">
         <div className="atlas-finances-simulator-result-header">
           <h3>Development plan towards Core</h3>

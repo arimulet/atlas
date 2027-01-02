@@ -24,11 +24,12 @@ function createSale(index: number, defender = 12): MarketComparable {
   };
 }
 
-function renderCard(comparables: MarketComparable[]): string {
+function renderCard(comparables: MarketComparable[], estimatedFee: number | null = 4500): string {
   return renderToStaticMarkup(
     <ComparableTransfers
       player={{ name: null, age: 21, skills: { defender: 12, pace: 11, striker: 9 } }}
-      estimatedFee={4500}
+      estimatedFee={estimatedFee}
+      safety="aggressive"
       comparables={comparables}
       comparedSkills={["defender", "pace"]}
       confidence="medium"
@@ -43,6 +44,7 @@ describe("ComparableTransfers", () => {
 
     expect(html).toContain("Simulated player");
     expect(html).toContain("4,500");
+    expect(html).toContain("Aggressive");
     expect(html).toContain("13<small> +1</small>");
     expect(html).toContain("11<small> −1</small>");
     expect(html).toContain("Defending");
@@ -59,7 +61,12 @@ describe("ComparableTransfers", () => {
     expect(html).toContain("7,000");
   });
 
-  it("renders nothing without comparable sales", () => {
-    expect(renderCard([])).toBe("");
+  it("keeps the player and explains the missing price without comparable sales", () => {
+    const html = renderCard([], null);
+
+    expect(html).toContain("Simulated player");
+    expect(html).toContain("No comparable sales.");
+    expect(html).not.toContain("Investment safety</span>");
+    expect(html).not.toContain("<table");
   });
 });

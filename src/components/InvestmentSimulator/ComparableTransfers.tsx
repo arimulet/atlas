@@ -22,9 +22,20 @@ const SKILL_LABELS: Record<SkillKey, string> = {
   passing: "Passing"
 };
 
+type InvestmentSafety = "safe" | "acceptable" | "aggressive" | "unsafe";
+
+const SAFETY_LABELS: Record<InvestmentSafety, string> = {
+  safe: "Safe",
+  acceptable: "Acceptable",
+  aggressive: "Aggressive",
+  unsafe: "Unsafe"
+};
+
 interface ComparableTransfersProps {
   player: { name: string | null; age: number | null; skills: Record<string, number> };
-  estimatedFee: number;
+  /** Null when no comparable sale backs a price. */
+  estimatedFee: number | null;
+  safety: InvestmentSafety;
   comparables: readonly MarketComparable[];
   comparedSkills: readonly SkillKey[];
   confidence: "low" | "medium" | "high";
@@ -34,14 +45,81 @@ interface ComparableTransfersProps {
 export function ComparableTransfers({
   player,
   estimatedFee,
+  safety,
   comparables,
   comparedSkills,
   confidence,
   currency
 }: ComparableTransfersProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  if (comparables.length === 0) return null;
+  const hasComparables = comparables.length > 0 && estimatedFee !== null;
 
+  return (
+    <div className="atlas-finances-simulator-result-card is-comparables">
+      <div className="atlas-finances-simulator-result-header">
+        <h3>Comparable transfers</h3>
+        {hasComparables ? (
+          <span className="atlas-finances-simulator-comparables__confidence">
+            Confidence
+            <ValuationConfidence
+              confidence={{ level: confidence, label: confidenceLabel(confidence) }}
+              comparables={comparables}
+            />
+          </span>
+        ) : null}
+      </div>
+      <div className="atlas-finances-simulator-comparables__summary">
+        <div className="atlas-finances-simulator-comparables__player">
+          <strong>
+            {player.name ?? "Simulated player"}
+            {player.age === null ? null : <small>{player.age} y/o</small>}
+          </strong>
+          <dl>
+            {comparedSkills.map((skill) => (
+              <div key={skill}>
+                <dt>{SKILL_LABELS[skill]}</dt>
+                <dd>{player.skills[skill] ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        {hasComparables ? (
+          <>
+            <div className="atlas-finances-metric atlas-finances-simulator-comparables__fee">
+              <span>Estimated transfer fee</span>
+              <strong>{formatMarketMoney(estimatedFee, currency)}</strong>
+            </div>
+            <div className="atlas-finances-metric">
+              <span>Investment safety</span>
+              <strong className={`atlas-finances-simulator-comparables__safety is-${safety}`}>
+                {SAFETY_LABELS[safety]}
+              </strong>
+            </div>
+          </>
+        ) : null}
+      </div>
+      {hasComparables ? (
+        <ComparableSales
+          player={player}
+          comparables={comparables}
+          comparedSkills={comparedSkills}
+          currency={currency}
+        />
+      ) : (
+        <p className="atlas-finances-panel__note">
+          No comparable sales. Transfer fee, investment safety and resale are unavailable.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ComparableSales({
+  player,
+  comparables,
+  comparedSkills,
+  currency
+}: Pick<ComparableTransfersProps, "player" | "comparables" | "comparedSkills" | "currency">) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const prices = comparables.map((comparable) => comparable.normalizedSalePrice);
   const lowestPrice = formatMarketMoney(Math.min(...prices), currency);
   const highestPrice = formatMarketMoney(Math.max(...prices), currency);
@@ -51,17 +129,7 @@ export function ComparableTransfers({
   const hiddenCount = comparables.length - INITIAL_VISIBLE_COMPARABLES;
 
   return (
-    <div className="atlas-finances-simulator-result-card is-comparables">
-      <div className="atlas-finances-simulator-result-header">
-        <h3>Comparable transfers</h3>
-        <span className="atlas-finances-simulator-comparables__confidence">
-          Confidence
-          <ValuationConfidence
-            confidence={{ level: confidence, label: confidenceLabel(confidence) }}
-            comparables={comparables}
-          />
-        </span>
-      </div>
+    <>
       <p className="atlas-finances-panel__note">
         {comparables.length === 1
           ? `1 sale, at ${lowestPrice}.`
@@ -86,16 +154,6 @@ export function ComparableTransfers({
             </tr>
           </thead>
           <tbody>
-            <tr className="is-target">
-              <th scope="row">{player.name ?? "Simulated player"}</th>
-              <td className="is-number">{formatMarketMoney(estimatedFee, currency)} est.</td>
-              <td className="is-number">—</td>
-              <td className="is-number">{player.age ?? "—"}</td>
-              {comparedSkills.map((skill) => (
-                <SkillCell key={skill} level={player.skills[skill]} />
-              ))}
-              <td>—</td>
-            </tr>
             {visibleComparables.map(({ transfer, normalizedSalePrice, similarityScore }, index) => (
               <tr key={transfer.transferId ?? index}>
                 <td>
@@ -129,7 +187,7 @@ export function ComparableTransfers({
           {isExpanded ? "Show fewer" : `Show ${hiddenCount} more`}
         </button>
       ) : null}
-    </div>
+    </>
   );
 }
 

@@ -187,22 +187,6 @@ export function createAcquisitionSimulationViewModel(
   return {
     ...result,
     currency,
-    financial: {
-      ...result.financial,
-      amountFormatted: money(result.financial.amount, currency),
-      weeklyWageFormatted: money(result.financial.weeklyWage, currency),
-      postInvestmentCashFormatted:
-        result.financial.postInvestmentCash !== null && result.financial.postInvestmentCash < 0
-          ? signedMoney(result.financial.postInvestmentCash, currency)
-          : money(result.financial.postInvestmentCash, currency),
-      currentWeeklyPayrollFormatted: money(result.financial.currentWeeklyPayroll, currency),
-      projectedWeeklyPayrollFormatted: money(result.financial.projectedWeeklyPayroll, currency),
-      postInvestmentPayrollCoverageWeeksFormatted: weeks(
-        result.financial.postInvestmentPayrollCoverageWeeks
-      ),
-      currentPayrollCoverageWeeksFormatted: weeks(result.financial.currentPayrollCoverageWeeks),
-      safetyFormatted: titleCase(result.financial.safety)
-    },
     roi: result.roi
       ? {
           ...result.roi,
