@@ -1,6 +1,7 @@
 import type { FinancialStrategyState } from "@/app/features/financialStrategy/useFinancialStrategy";
 import { formatMoney } from "@/app/formatters";
 import { useState } from "react";
+import { ComparableTransfers } from "./ComparableTransfers";
 import { DevelopmentTargetSkills } from "./DevelopmentTargetSkills";
 import { ProjectedSkillsTooltip } from "./ProjectedSkillsTooltip";
 import { buildProjectedSkillSnapshots } from "./projected-skills";
@@ -136,6 +137,16 @@ export function DevelopmentResults({
           </div>
         </div>
       </div>
+      {hasComparablePrice ? (
+        <ComparableTransfers
+          player={result.input}
+          estimatedFee={result.financial.amount}
+          comparables={result.financial.comparables}
+          comparedSkills={result.financial.comparedSkills}
+          confidence={result.financial.comparableConfidence ?? "low"}
+          currency={result.currency}
+        />
+      ) : null}
       <div
         className={`atlas-finances-simulator-fit-grid${hasComparablePrice && roi ? "" : " is-single"}`}
       >
