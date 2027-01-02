@@ -148,6 +148,7 @@ function mapPersistedToTransferRecord(
 ): PlayerTransferRecord {
   const transferRate = currencyRate > 1 ? currencyRate : 4;
   return {
+    playerName: transfer.name,
     transferId: transfer.transferKey,
     playerId: transfer.playerId,
     transferDate: transfer.transferDate,

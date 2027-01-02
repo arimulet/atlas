@@ -109,10 +109,14 @@ export function Comparables({
   );
 }
 
-function ComparablePlayer({ transfer }: { transfer: MarketComparable["transfer"] }) {
-  const name = transfer.playerName ?? `Player ${transfer.playerId ?? "—"}`;
+export function formatSaleWeek(gameWeek: number | null | undefined): string {
   // The formatter marks weeks as approximate, but a sale week is exact.
-  const saleWeek = formatSokkerSeasonWeek(transfer.gameWeek).replace(/^~/, "");
+  return formatSokkerSeasonWeek(gameWeek).replace(/^~/, "");
+}
+
+export function ComparablePlayer({ transfer }: { transfer: MarketComparable["transfer"] }) {
+  const name = transfer.playerName ?? `Player ${transfer.playerId ?? "—"}`;
+  const saleWeek = formatSaleWeek(transfer.gameWeek);
 
   return (
     <span className="atlas-market-value__comparable-player">

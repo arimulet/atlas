@@ -1000,7 +1000,7 @@
     padding: 14px 16px;
   }
 
-  .atlas-finances-simulator-result-card:is(.is-financial, .is-squad, .is-overview, .is-resale, .is-development) {
+  .atlas-finances-simulator-result-card:is(.is-financial, .is-comparables, .is-squad, .is-overview, .is-resale, .is-development) {
     --result-accent: var(--atlas-accent);
     background: color-mix(in srgb, var(--result-accent) 8%, var(--atlas-surface));
     border-color: color-mix(in srgb, var(--result-accent) 30%, var(--atlas-border));
@@ -1024,6 +1024,58 @@
     tbody tr:nth-child(even) { background: color-mix(in srgb, var(--result-accent, var(--atlas-accent)) 6%, transparent); }
     .is-profit { color: var(--semantic-success-text); font-weight: 700; }
     .is-loss { color: var(--semantic-error-text); font-weight: 700; }
+  }
+
+  .atlas-finances-simulator-comparables__confidence {
+    align-items: center;
+    color: var(--atlas-text-secondary);
+    display: inline-flex;
+    font-size: 0.72rem;
+    gap: 8px;
+  }
+
+  .atlas-finances-simulator-comparables__table {
+    margin-top: 10px;
+
+    th,
+    td { white-space: nowrap; }
+    .is-number {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .is-skill small {
+      color: var(--atlas-text-secondary);
+      display: inline-block;
+      font-weight: 400;
+      min-width: 24px;
+    }
+    tbody tr.is-target {
+      background: color-mix(in srgb, var(--result-accent) 18%, var(--atlas-surface));
+      font-weight: 700;
+    }
+    .atlas-market-value__comparable-player {
+      align-items: center;
+      display: inline-flex;
+      gap: 2px;
+    }
+    .atlas-acquisition-skill-trigger {
+      min-height: 24px;
+      min-width: 24px;
+    }
+  }
+
+  .atlas-finances-simulator-comparables__toggle {
+    background: transparent;
+    color: var(--atlas-accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-top: 6px;
+    padding: 6px 8px;
+  }
+
+  .atlas-finances-simulator-comparables__toggle:focus-visible {
+    outline: 2px solid var(--atlas-accent);
+    outline-offset: 2px;
   }
 
   .atlas-finances-simulator-result-card.is-roi {
