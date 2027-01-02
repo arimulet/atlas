@@ -305,6 +305,7 @@ export interface PlayerLookupResult {
   player?: {
     playerId: number;
     name: string;
+    countryName: string | null;
     age: number | null;
     position: string | null;
     skills: Record<string, number>;
